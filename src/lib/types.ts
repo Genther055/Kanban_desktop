@@ -1,0 +1,204 @@
+export type DepartmentId =
+  | "design"
+  | "managers"
+  | "logistics"
+  | "technologist"
+  | "production"
+  | "roll-label"
+  | "accounting";
+
+export interface Department {
+  id: DepartmentId;
+  name: string;
+  shortName: string;
+  color: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
+export const DEPARTMENTS: Department[] = [
+  {
+    id: "design",
+    name: "Дизайн",
+    shortName: "Дизайн",
+    color: "#8b5cf6",
+    badgeBg: "bg-violet-100",
+    badgeText: "text-violet-800",
+  },
+  {
+    id: "managers",
+    name: "Менеджери",
+    shortName: "Менеджери",
+    color: "#2563eb",
+    badgeBg: "bg-blue-100",
+    badgeText: "text-blue-800",
+  },
+  {
+    id: "logistics",
+    name: "Логістика",
+    shortName: "Логістика",
+    color: "#0891b2",
+    badgeBg: "bg-cyan-100",
+    badgeText: "text-cyan-800",
+  },
+  {
+    id: "technologist",
+    name: "Технолог",
+    shortName: "Технолог",
+    color: "#d97706",
+    badgeBg: "bg-amber-100",
+    badgeText: "text-amber-800",
+  },
+  {
+    id: "production",
+    name: "Виробництво",
+    shortName: "Виробництво",
+    color: "#059669",
+    badgeBg: "bg-emerald-100",
+    badgeText: "text-emerald-800",
+  },
+  {
+    id: "roll-label",
+    name: "Рулонна етикетка",
+    shortName: "Рулонна етик.",
+    color: "#e11d48",
+    badgeBg: "bg-rose-100",
+    badgeText: "text-rose-800",
+  },
+  {
+    id: "accounting",
+    name: "Бухгалтерія",
+    shortName: "Бухгалтерія",
+    color: "#475569",
+    badgeBg: "bg-slate-200",
+    badgeText: "text-slate-800",
+  },
+];
+
+export const DEPARTMENT_MAP: Record<DepartmentId, Department> = DEPARTMENTS.reduce(
+  (acc, d) => {
+    acc[d.id] = d;
+    return acc;
+  },
+  {} as Record<DepartmentId, Department>
+);
+
+export type TaskStatus = "todo" | "in_progress" | "done";
+export type TaskPriority = "normal" | "urgent";
+export type UserRole = "admin" | "employee";
+
+export interface ColumnDef {
+  id: TaskStatus;
+  title: string;
+  dotColor: string;
+  headerBg: string;
+  headerText: string;
+}
+
+export const COLUMNS: ColumnDef[] = [
+  {
+    id: "todo",
+    title: "Виконати",
+    dotColor: "bg-slate-500",
+    headerBg: "bg-slate-100",
+    headerText: "text-slate-800",
+  },
+  {
+    id: "in_progress",
+    title: "В роботі",
+    dotColor: "bg-blue-500",
+    headerBg: "bg-blue-50",
+    headerText: "text-blue-800",
+  },
+  {
+    id: "done",
+    title: "Готово",
+    dotColor: "bg-emerald-500",
+    headerBg: "bg-emerald-50",
+    headerText: "text-emerald-800",
+  },
+];
+
+export interface UserRecord {
+  id: string;
+  username: string;
+  password_hash: string;
+  pin_code: string | null;
+  full_name: string;
+  department: DepartmentId;
+  secondary_department: DepartmentId | null;
+  role: UserRole;
+  telegram_chat_id: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface SafeUser {
+  id: string;
+  username: string;
+  full_name: string;
+  department: DepartmentId;
+  secondary_department: DepartmentId | null;
+  role: UserRole;
+  telegram_chat_id: string | null;
+  is_active: boolean;
+  created_at: string;
+  pin_code?: string | null;
+}
+
+export interface DirectoryUser {
+  id: string;
+  full_name: string;
+  department: DepartmentId;
+  secondary_department: DepartmentId | null;
+}
+
+export interface TaskRecord {
+  id: string;
+  title: string;
+  description: string;
+  department: DepartmentId;
+  status: TaskStatus;
+  priority: TaskPriority;
+  created_by: string;
+  assigned_to: string;
+  source_task_id: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  updated_at: string;
+}
+
+export interface TaskWithUsers extends TaskRecord {
+  creator_name: string;
+  creator_department: DepartmentId;
+  assignee_name: string;
+  assignee_department: DepartmentId;
+}
+
+export interface NotificationRecord {
+  id: string;
+  user_id: string;
+  task_id: string | null;
+  title: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  created_at: string;
+}
+
+export function isValidDepartment(val: string): val is DepartmentId {
+  return val in DEPARTMENT_MAP;
+}
+
+export function isValidStatus(val: string): val is TaskStatus {
+  return val === "todo" || val === "in_progress" || val === "done";
+}

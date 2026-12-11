@@ -1,0 +1,176 @@
+import webpush from "web-push";
+import { db } from "./db";
+import { DEPARTMENT_MAP, DepartmentId } from "./types";
+
+let vapidInitialized = false;
+
+function ensureVapid(): boolean {
+  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const priv = process.env.VAPID_PRIVATE_KEY;
+  const subject = process.env.VAPID_SUBJECT || "mailto:admin@example.com";
+  if (!pub || !priv) return false;
+  if (!vapidInitialized) {
+    webpush.setVapidDetails(subject, pub, priv);
+    vapidInitialized = true;
+  }
+  return true;
+}
+
+export interface NotifyTaskAssignedParams {
+  recipientUserId: string;
+  senderName: string;
+  senderDepartment: DepartmentId;
+  taskId: string;
+  taskTitle: string;
+  taskDepartment: DepartmentId;
+  isUrgent?: boolean;
+}
+
+export async function notifyTaskAssigned(
+  params: NotifyTaskAssignedParams
+): Promise<{ inApp: boolean; pushSent: number; telegramSent: boolean }> {
+  const deptName = DEPARTMENT_MAP[params.taskDepartment]?.name ?? params.taskDepartment;
+  const senderDeptName =
+    DEPARTMENT_MAP[params.senderDepartment]?.name ?? params.senderDepartment;
+  const prefix = params.isUrgent ? "🔥 ТЕРМІНОВО: " : "📌 Нова задача: ";
+  const title = `${prefix}${params.senderName} (${senderDeptName})`;
+  const body = `[${deptName}] ${params.taskTitle}`;
+
+  // 1. In-app notification
+  await db.createNotification({
+    user_id: params.recipientUserId,
+    task_id: params.taskId,
+    title,
+    body,
+  });
+
+  // 2. Web Push (PWA)
+  let pushSent = 0;
+  if (ensureVapid()) {
+    const subs = await db.getPushSubscriptionsForUser(params.recipientUserId);
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            JSON.stringify({
+              title,
+              body,
+              url: `/?dept=${params.taskDepartment}`,
+              taskId: params.taskId,
+            })
+          );
+          pushSent++;
+        } catch (err: unknown) {
+          const statusCode =
+            typeof err === "object" && err !== null && "statusCode" in err
+              ? (err as { statusCode?: number }).statusCode
+              : undefined;
+          if (statusCode === 404 || statusCode === 410) {
+            await db.removePushSubscription(sub.endpoint);
+          }
+        }
+      })
+    );
+  }
+
+  // 3. Telegram Bot notification (optional)
+  let telegramSent = false;
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (botToken) {
+    const recipient = await db.getUserById(params.recipientUserId);
+    if (recipient?.telegram_chat_id) {
+      telegramSent = await sendTelegramMessage(
+        botToken,
+        recipient.telegram_chat_id,
+        `${title}\n\n<b>${escapeHtml(params.taskTitle)}</b>\nВідділ: ${escapeHtml(deptName)}`
+      );
+    }
+  }
+
+  return { inApp: true, pushSent, telegramSent };
+}
+
+export async function sendTestNotification(userId: string): Promise<{
+  pushSent: number;
+  telegramSent: boolean;
+  vapidConfigured: boolean;
+  telegramConfigured: boolean;
+}> {
+  const vapidConfigured = ensureVapid();
+  let pushSent = 0;
+
+  if (vapidConfigured) {
+    const subs = await db.getPushSubscriptionsForUser(userId);
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            JSON.stringify({
+              title: "✅ Тест сповіщення",
+              body: "Push-сповіщення працюють коректно!",
+              url: "/",
+            })
+          );
+          pushSent++;
+        } catch {
+          // ignore
+        }
+      })
+    );
+  }
+
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const telegramConfigured = Boolean(botToken);
+  let telegramSent = false;
+  if (botToken) {
+    const user = await db.getUserById(userId);
+    if (user?.telegram_chat_id) {
+      telegramSent = await sendTelegramMessage(
+        botToken,
+        user.telegram_chat_id,
+        "✅ <b>Тест сповіщення</b>\nКанбан-дошка підключена! Ви будете отримувати сюди нові задачі."
+      );
+    }
+  }
+
+  return { pushSent, telegramSent, vapidConfigured, telegramConfigured };
+}
+
+async function sendTelegramMessage(
+  botToken: string,
+  chatId: string,
+  htmlText: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${botToken}/sendMessage`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: htmlText,
+          parse_mode: "HTML",
+        }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}

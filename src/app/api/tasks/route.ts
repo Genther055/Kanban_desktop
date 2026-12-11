@@ -1,0 +1,150 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { CreateTaskInput, db } from "@/lib/db";
+import { notifyTaskAssigned } from "@/lib/notifications";
+import { isValidDepartment } from "@/lib/types";
+
+export async function GET(request: Request) {
+  try {
+    const current = await getCurrentUser();
+    if (!current) {
+      return NextResponse.json({ error: "Не авторизовано" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const deptParam = searchParams.get("department");
+    const department =
+      deptParam && isValidDepartment(deptParam) ? deptParam : undefined;
+
+    const tasks = await db.listTasks({ department });
+    return NextResponse.json({ tasks });
+  } catch (err) {
+    console.error("GET /api/tasks error:", err);
+    return NextResponse.json(
+      { error: "Не вдалося завантажити задачі" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const current = await getCurrentUser();
+    if (!current) {
+      return NextResponse.json({ error: "Не авторизовано" }, { status: 401 });
+    }
+
+    const body = await request.json();
+
+    // Підтримка пакетного додавання (ранковий список задач)
+    if (Array.isArray(body?.tasks)) {
+      const inputs: CreateTaskInput[] = [];
+      for (const item of body.tasks) {
+        const title = String(item?.title ?? "").trim();
+        if (!title) continue;
+        const department = isValidDepartment(String(item?.department ?? ""))
+          ? item.department
+          : current.department;
+        const assignedTo =
+          typeof item?.assigned_to === "string" && item.assigned_to
+            ? item.assigned_to
+            : current.id;
+        inputs.push({
+          title,
+          description: String(item?.description ?? "").trim(),
+          department,
+          priority: item?.priority === "urgent" ? "urgent" : "normal",
+          created_by: current.id,
+          assigned_to: assignedTo,
+          source_task_id: item?.source_task_id || null,
+        });
+      }
+
+      if (inputs.length === 0) {
+        return NextResponse.json(
+          { error: "Додайте хоча б одну задачу" },
+          { status: 400 }
+        );
+      }
+
+      const created = await db.createTasks(inputs);
+
+      // Надіслати сповіщення, якщо задача призначена іншому працівнику
+      await Promise.all(
+        created.map(async (task) => {
+          if (task.assigned_to !== current.id) {
+            await notifyTaskAssigned({
+              recipientUserId: task.assigned_to,
+              senderName: current.full_name,
+              senderDepartment: current.department,
+              taskId: task.id,
+              taskTitle: task.title,
+              taskDepartment: task.department,
+              isUrgent: task.priority === "urgent",
+            });
+          }
+        })
+      );
+
+      return NextResponse.json({ tasks: created }, { status: 201 });
+    }
+
+    // Створення однієї задачі
+    const title = String(body?.title ?? "").trim();
+    if (!title) {
+      return NextResponse.json(
+        { error: "Введіть назву задачі" },
+        { status: 400 }
+      );
+    }
+
+    const assignedTo =
+      typeof body?.assigned_to === "string" && body.assigned_to
+        ? body.assigned_to
+        : current.id;
+
+    let department = current.department;
+    if (typeof body?.department === "string" && isValidDepartment(body.department)) {
+      department = body.department;
+    } else if (assignedTo !== current.id) {
+      const assignee = await db.getUserById(assignedTo);
+      if (assignee) department = assignee.department;
+    }
+
+    const [created] = await db.createTasks([
+      {
+        title,
+        description: String(body?.description ?? "").trim(),
+        department,
+        priority: body?.priority === "urgent" ? "urgent" : "normal",
+        created_by: current.id,
+        assigned_to: assignedTo,
+        source_task_id: body?.source_task_id || null,
+      },
+    ]);
+
+    let notifyResult = null;
+    if (created.assigned_to !== current.id) {
+      notifyResult = await notifyTaskAssigned({
+        recipientUserId: created.assigned_to,
+        senderName: current.full_name,
+        senderDepartment: current.department,
+        taskId: created.id,
+        taskTitle: created.title,
+        taskDepartment: created.department,
+        isUrgent: created.priority === "urgent",
+      });
+    }
+
+    return NextResponse.json(
+      { task: created, notified: notifyResult },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error("POST /api/tasks error:", err);
+    return NextResponse.json(
+      { error: "Не вдалося створити задачу" },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,708 @@
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import {
+  DepartmentId,
+  NotificationRecord,
+  PushSubscriptionRecord,
+  TaskPriority,
+  TaskRecord,
+  TaskStatus,
+  TaskWithUsers,
+  UserRecord,
+  UserRole,
+} from "./types";
+import { SEED_EMPLOYEES } from "./seed-employees";
+
+function hashSeedPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export interface CreateUserInput {
+  username: string;
+  password_hash: string;
+  pin_code?: string | null;
+  full_name: string;
+  department: DepartmentId;
+  secondary_department?: DepartmentId | null;
+  role: UserRole;
+  telegram_chat_id?: string | null;
+}
+
+export interface UpdateUserInput {
+  full_name?: string;
+  department?: DepartmentId;
+  secondary_department?: DepartmentId | null;
+  role?: UserRole;
+  password_hash?: string;
+  pin_code?: string | null;
+  telegram_chat_id?: string | null;
+  is_active?: boolean;
+}
+
+export interface CreateTaskInput {
+  title: string;
+  description?: string;
+  department: DepartmentId;
+  priority?: TaskPriority;
+  created_by: string;
+  assigned_to: string;
+  source_task_id?: string | null;
+}
+
+export interface UpdateTaskInput {
+  title?: string;
+  description?: string;
+  department?: DepartmentId;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  assigned_to?: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+}
+
+interface LocalStoreData {
+  users: UserRecord[];
+  tasks: TaskRecord[];
+  notifications: NotificationRecord[];
+  push_subscriptions: PushSubscriptionRecord[];
+}
+
+function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
+
+let cachedSupabase: SupabaseClient | null = null;
+function getSupabase(): SupabaseClient {
+  if (!cachedSupabase) {
+    cachedSupabase = createClient(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      }
+    );
+  }
+  return cachedSupabase;
+}
+
+const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_FILE = path.join(DATA_DIR, "db.json");
+
+function createSeedData(): LocalStoreData {
+  const now = new Date();
+  const minutesAgo = (m: number) =>
+    new Date(now.getTime() - m * 60_000).toISOString();
+
+  const users: UserRecord[] = SEED_EMPLOYEES.map((emp) => ({
+    id: crypto.randomUUID(),
+    username: emp.username,
+    password_hash: hashSeedPassword(emp.pin_code),
+    pin_code: emp.pin_code,
+    full_name: emp.full_name,
+    department: emp.department,
+    secondary_department: emp.secondary_department ?? null,
+    role: emp.role,
+    telegram_chat_id: null,
+    is_active: true,
+    created_at: minutesAgo(1440),
+  }));
+
+  const findByUsername = (u: string) =>
+    users.find((x) => x.username === u) ?? users[0];
+
+  const designer = findByUsername("babii");
+  const manager = findByUsername("pylypenko");
+  const logistics = findByUsername("horobets");
+  const tech = findByUsername("ivaniuk");
+  const prod = findByUsername("burdyha");
+  const roll = findByUsername("shyndyruk");
+
+  const tasks: TaskRecord[] = [
+    {
+      id: crypto.randomUUID(),
+      title: "Підготувати макет етикетки 90×50 мм (Замовлення #412)",
+      description: "Перевірити вильоти по 2 мм та CMYK перед передачею технологу.",
+      department: "design",
+      status: "in_progress",
+      priority: "urgent",
+      created_by: manager.id,
+      assigned_to: designer.id,
+      source_task_id: null,
+      created_at: minutesAgo(110),
+      started_at: minutesAgo(65),
+      completed_at: null,
+      updated_at: minutesAgo(65),
+    },
+    {
+      id: crypto.randomUUID(),
+      title: "Оновити макет для серії «Преміум»",
+      description: "Узгодити з менеджером варіант зі срібним тисненням.",
+      department: "design",
+      status: "todo",
+      priority: "normal",
+      created_by: designer.id,
+      assigned_to: designer.id,
+      source_task_id: null,
+      created_at: minutesAgo(95),
+      started_at: null,
+      completed_at: null,
+      updated_at: minutesAgo(95),
+    },
+    {
+      id: crypto.randomUUID(),
+      title: "Прорахувати тираж 50 000 рулонних етикеток",
+      description: "Матеріал: поліпропілен білий глянець, втулка 76 мм.",
+      department: "technologist",
+      status: "todo",
+      priority: "normal",
+      created_by: designer.id,
+      assigned_to: tech.id,
+      source_task_id: null,
+      created_at: minutesAgo(40),
+      started_at: null,
+      completed_at: null,
+      updated_at: minutesAgo(40),
+    },
+    {
+      id: crypto.randomUUID(),
+      title: "Організувати відправку Новою Поштою — клієнт «АгроСвіт»",
+      description: "12 коробок, накладна готова, забрати зі складу до 16:00.",
+      department: "logistics",
+      status: "todo",
+      priority: "urgent",
+      created_by: manager.id,
+      assigned_to: logistics.id,
+      source_task_id: null,
+      created_at: minutesAgo(50),
+      started_at: null,
+      completed_at: null,
+      updated_at: minutesAgo(50),
+    },
+    {
+      id: crypto.randomUUID(),
+      title: "Запуск друку партії #398",
+      description: "Звірити колірну пробу з еталоном.",
+      department: "production",
+      status: "done",
+      priority: "normal",
+      created_by: prod.id,
+      assigned_to: prod.id,
+      source_task_id: null,
+      created_at: minutesAgo(240),
+      started_at: minutesAgo(200),
+      completed_at: minutesAgo(30),
+      updated_at: minutesAgo(30),
+    },
+    {
+      id: crypto.randomUUID(),
+      title: "Перемотка та порізка рулонів по 1000 шт",
+      description: "Замовлення #405, перевірити напрямок намотки (зовнішня).",
+      department: "roll-label",
+      status: "in_progress",
+      priority: "normal",
+      created_by: roll.id,
+      assigned_to: roll.id,
+      source_task_id: null,
+      created_at: minutesAgo(130),
+      started_at: minutesAgo(45),
+      completed_at: null,
+      updated_at: minutesAgo(45),
+    },
+  ];
+
+  return {
+    users,
+    tasks,
+    notifications: [],
+    push_subscriptions: [],
+  };
+}
+
+function readLocalStore(): LocalStoreData {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(DATA_FILE)) {
+    const seed = createSeedData();
+    fs.writeFileSync(DATA_FILE, JSON.stringify(seed, null, 2), "utf8");
+    return seed;
+  }
+  const raw = fs.readFileSync(DATA_FILE, "utf8");
+  return JSON.parse(raw) as LocalStoreData;
+}
+
+function writeLocalStore(data: LocalStoreData): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), "utf8");
+}
+
+function enrichTasks(
+  tasks: TaskRecord[],
+  users: UserRecord[]
+): TaskWithUsers[] {
+  const userMap = new Map(users.map((u) => [u.id, u]));
+  return tasks.map((t) => {
+    const creator = userMap.get(t.created_by);
+    const assignee = userMap.get(t.assigned_to);
+    return {
+      ...t,
+      creator_name: creator?.full_name ?? "Невідомо",
+      creator_department: creator?.department ?? t.department,
+      assignee_name: assignee?.full_name ?? "Невідомо",
+      assignee_department: assignee?.department ?? t.department,
+    };
+  });
+}
+
+let supabaseSeedChecked = false;
+async function ensureSupabaseSeeded(): Promise<void> {
+  if (supabaseSeedChecked || !isSupabaseConfigured()) return;
+  supabaseSeedChecked = true;
+  const supabase = getSupabase();
+  const { count } = await supabase
+    .from("users")
+    .select("id", { count: "exact", head: true });
+  if (count === 0) {
+    const rows = SEED_EMPLOYEES.map((emp) => ({
+      username: emp.username,
+      password_hash: hashSeedPassword(emp.pin_code),
+      pin_code: emp.pin_code,
+      full_name: emp.full_name,
+      department: emp.department,
+      secondary_department: emp.secondary_department ?? null,
+      role: emp.role,
+      is_active: true,
+    }));
+    await supabase.from("users").insert(rows);
+  }
+}
+
+export const db = {
+  isSupabase(): boolean {
+    return isSupabaseConfigured();
+  },
+
+  // ==================== USERS ====================
+
+  async listUsers(): Promise<UserRecord[]> {
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data, error } = await getSupabase()
+        .from("users")
+        .select("*")
+        .order("full_name", { ascending: true });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as UserRecord[];
+    }
+    const store = readLocalStore();
+    return [...store.users].sort((a, b) =>
+      a.full_name.localeCompare(b.full_name, "uk")
+    );
+  },
+
+  async getUserById(id: string): Promise<UserRecord | null> {
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data, error } = await getSupabase()
+        .from("users")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as UserRecord) ?? null;
+    }
+    const store = readLocalStore();
+    return store.users.find((u) => u.id === id) ?? null;
+  },
+
+  async getUserByIdentifier(identifier: string): Promise<UserRecord | null> {
+    const normalized = identifier.trim().toLowerCase();
+    if (!normalized) return null;
+    const all = await this.listUsers();
+    return (
+      all.find(
+        (u) =>
+          u.id === identifier.trim() ||
+          u.username.toLowerCase() === normalized ||
+          u.full_name.trim().toLowerCase() === normalized
+      ) ?? null
+    );
+  },
+
+  async createUser(input: CreateUserInput): Promise<UserRecord> {
+    const username = input.username.trim().toLowerCase();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("users")
+        .insert({
+          username,
+          password_hash: input.password_hash,
+          pin_code: input.pin_code ?? null,
+          full_name: input.full_name.trim(),
+          department: input.department,
+          secondary_department: input.secondary_department ?? null,
+          role: input.role,
+          telegram_chat_id: input.telegram_chat_id?.trim() || null,
+          is_active: true,
+        })
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      return data as UserRecord;
+    }
+    const store = readLocalStore();
+    if (store.users.some((u) => u.username.toLowerCase() === username)) {
+      throw new Error("Користувач з таким логіном вже існує");
+    }
+    const record: UserRecord = {
+      id: crypto.randomUUID(),
+      username,
+      password_hash: input.password_hash,
+      pin_code: input.pin_code ?? null,
+      full_name: input.full_name.trim(),
+      department: input.department,
+      secondary_department: input.secondary_department ?? null,
+      role: input.role,
+      telegram_chat_id: input.telegram_chat_id?.trim() || null,
+      is_active: true,
+      created_at: new Date().toISOString(),
+    };
+    store.users.push(record);
+    writeLocalStore(store);
+    return record;
+  },
+
+  async updateUser(
+    id: string,
+    input: UpdateUserInput
+  ): Promise<UserRecord | null> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("users")
+        .update(input)
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as UserRecord) ?? null;
+    }
+    const store = readLocalStore();
+    const idx = store.users.findIndex((u) => u.id === id);
+    if (idx === -1) return null;
+    store.users[idx] = { ...store.users[idx], ...input };
+    writeLocalStore(store);
+    return store.users[idx];
+  },
+
+  async deleteUser(id: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase().from("users").delete().eq("id", id);
+      if (error) throw new Error(error.message);
+      return true;
+    }
+    const store = readLocalStore();
+    const before = store.users.length;
+    store.users = store.users.filter((u) => u.id !== id);
+    writeLocalStore(store);
+    return store.users.length < before;
+  },
+
+  // ==================== TASKS ====================
+
+  async listTasks(filters?: {
+    department?: DepartmentId;
+  }): Promise<TaskWithUsers[]> {
+    const users = await this.listUsers();
+    if (isSupabaseConfigured()) {
+      let query = getSupabase()
+        .from("tasks")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (filters?.department) {
+        query = query.eq("department", filters.department);
+      }
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return enrichTasks((data ?? []) as TaskRecord[], users);
+    }
+    const store = readLocalStore();
+    let tasks = [...store.tasks];
+    if (filters?.department) {
+      tasks = tasks.filter((t) => t.department === filters.department);
+    }
+    tasks.sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    return enrichTasks(tasks, users);
+  },
+
+  async getTaskById(id: string): Promise<TaskRecord | null> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("tasks")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as TaskRecord) ?? null;
+    }
+    const store = readLocalStore();
+    return store.tasks.find((t) => t.id === id) ?? null;
+  },
+
+  async createTasks(inputs: CreateTaskInput[]): Promise<TaskWithUsers[]> {
+    const now = new Date().toISOString();
+    const users = await this.listUsers();
+    if (isSupabaseConfigured()) {
+      const rows = inputs.map((i) => ({
+        title: i.title.trim(),
+        description: (i.description ?? "").trim(),
+        department: i.department,
+        status: "todo" as TaskStatus,
+        priority: i.priority ?? "normal",
+        created_by: i.created_by,
+        assigned_to: i.assigned_to,
+        source_task_id: i.source_task_id ?? null,
+        created_at: now,
+        updated_at: now,
+      }));
+      const { data, error } = await getSupabase()
+        .from("tasks")
+        .insert(rows)
+        .select("*");
+      if (error) throw new Error(error.message);
+      return enrichTasks((data ?? []) as TaskRecord[], users);
+    }
+    const store = readLocalStore();
+    const created: TaskRecord[] = inputs.map((i) => ({
+      id: crypto.randomUUID(),
+      title: i.title.trim(),
+      description: (i.description ?? "").trim(),
+      department: i.department,
+      status: "todo",
+      priority: i.priority ?? "normal",
+      created_by: i.created_by,
+      assigned_to: i.assigned_to,
+      source_task_id: i.source_task_id ?? null,
+      created_at: now,
+      started_at: null,
+      completed_at: null,
+      updated_at: now,
+    }));
+    store.tasks.unshift(...created);
+    writeLocalStore(store);
+    return enrichTasks(created, users);
+  },
+
+  async updateTask(
+    id: string,
+    input: UpdateTaskInput
+  ): Promise<TaskWithUsers | null> {
+    const now = new Date().toISOString();
+    const users = await this.listUsers();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("tasks")
+        .update({ ...input, updated_at: now })
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) return null;
+      return enrichTasks([data as TaskRecord], users)[0];
+    }
+    const store = readLocalStore();
+    const idx = store.tasks.findIndex((t) => t.id === id);
+    if (idx === -1) return null;
+    store.tasks[idx] = {
+      ...store.tasks[idx],
+      ...input,
+      updated_at: now,
+    };
+    writeLocalStore(store);
+    return enrichTasks([store.tasks[idx]], users)[0];
+  },
+
+  async deleteTask(id: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase().from("tasks").delete().eq("id", id);
+      if (error) throw new Error(error.message);
+      return true;
+    }
+    const store = readLocalStore();
+    const before = store.tasks.length;
+    store.tasks = store.tasks.filter((t) => t.id !== id);
+    writeLocalStore(store);
+    return store.tasks.length < before;
+  },
+
+  // ==================== NOTIFICATIONS ====================
+
+  async listNotifications(userId: string): Promise<NotificationRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("notifications")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as NotificationRecord[];
+    }
+    const store = readLocalStore();
+    return store.notifications
+      .filter((n) => n.user_id === userId)
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      )
+      .slice(0, 50);
+  },
+
+  async createNotification(input: {
+    user_id: string;
+    task_id: string | null;
+    title: string;
+    body: string;
+  }): Promise<NotificationRecord> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("notifications")
+        .insert({
+          ...input,
+          is_read: false,
+          created_at: now,
+        })
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      return data as NotificationRecord;
+    }
+    const store = readLocalStore();
+    const rec: NotificationRecord = {
+      id: crypto.randomUUID(),
+      user_id: input.user_id,
+      task_id: input.task_id,
+      title: input.title,
+      body: input.body,
+      is_read: false,
+      created_at: now,
+    };
+    store.notifications.unshift(rec);
+    writeLocalStore(store);
+    return rec;
+  },
+
+  async markNotificationsRead(userId: string, id?: string): Promise<void> {
+    if (isSupabaseConfigured()) {
+      let query = getSupabase()
+        .from("notifications")
+        .update({ is_read: true })
+        .eq("user_id", userId);
+      if (id) query = query.eq("id", id);
+      const { error } = await query;
+      if (error) throw new Error(error.message);
+      return;
+    }
+    const store = readLocalStore();
+    store.notifications = store.notifications.map((n) => {
+      if (n.user_id === userId && (!id || n.id === id)) {
+        return { ...n, is_read: true };
+      }
+      return n;
+    });
+    writeLocalStore(store);
+  },
+
+  // ==================== PUSH SUBSCRIPTIONS ====================
+
+  async savePushSubscription(input: {
+    user_id: string;
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  }): Promise<void> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase()
+        .from("push_subscriptions")
+        .upsert(
+          {
+            user_id: input.user_id,
+            endpoint: input.endpoint,
+            p256dh: input.p256dh,
+            auth: input.auth,
+            created_at: now,
+          },
+          { onConflict: "endpoint" }
+        );
+      if (error) throw new Error(error.message);
+      return;
+    }
+    const store = readLocalStore();
+    const existingIdx = store.push_subscriptions.findIndex(
+      (s) => s.endpoint === input.endpoint
+    );
+    const rec: PushSubscriptionRecord = {
+      id:
+        existingIdx >= 0
+          ? store.push_subscriptions[existingIdx].id
+          : crypto.randomUUID(),
+      user_id: input.user_id,
+      endpoint: input.endpoint,
+      p256dh: input.p256dh,
+      auth: input.auth,
+      created_at: now,
+    };
+    if (existingIdx >= 0) {
+      store.push_subscriptions[existingIdx] = rec;
+    } else {
+      store.push_subscriptions.push(rec);
+    }
+    writeLocalStore(store);
+  },
+
+  async getPushSubscriptionsForUser(
+    userId: string
+  ): Promise<PushSubscriptionRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("push_subscriptions")
+        .select("*")
+        .eq("user_id", userId);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as PushSubscriptionRecord[];
+    }
+    const store = readLocalStore();
+    return store.push_subscriptions.filter((s) => s.user_id === userId);
+  },
+
+  async removePushSubscription(endpoint: string): Promise<void> {
+    if (isSupabaseConfigured()) {
+      await getSupabase()
+        .from("push_subscriptions")
+        .delete()
+        .eq("endpoint", endpoint);
+      return;
+    }
+    const store = readLocalStore();
+    store.push_subscriptions = store.push_subscriptions.filter(
+      (s) => s.endpoint !== endpoint
+    );
+    writeLocalStore(store);
+  },
+};
