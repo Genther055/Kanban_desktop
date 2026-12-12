@@ -36,6 +36,7 @@ import { AdminModal } from "./AdminModal";
 import { ProfileModal } from "./ProfileModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { ActivityLogModal } from "./ActivityLogModal";
+import { InstallAppBanner } from "./InstallAppBanner";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -497,6 +498,9 @@ export function KanbanApp() {
           </div>
         )}
       </header>
+
+      {/* Install as Mobile App Banner (Android 1-tap / iOS guide) */}
+      <InstallAppBanner />
 
       {/* Effortless Inline Quick-Add + Compact Filter Row */}
       <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">

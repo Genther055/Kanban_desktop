@@ -5,6 +5,10 @@ export const metadata: Metadata = {
   title: "Канбан Команди",
   description: "Мобільна канбан-дошка по відділах для команди",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/icon-192.png",
+    apple: "/icon-192.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -13,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2563eb",
+  themeColor: "#eef2f6",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
