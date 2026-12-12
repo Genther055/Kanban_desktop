@@ -5,9 +5,14 @@ import { DEPARTMENT_MAP, DepartmentId } from "./types";
 let vapidInitialized = false;
 
 function ensureVapid(): boolean {
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const priv = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || "mailto:admin@example.com";
+  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  const priv = process.env.VAPID_PRIVATE_KEY?.trim();
+  const rawSubject = process.env.VAPID_SUBJECT?.trim() || "";
+  // Apple Web Push (iOS) суворо перевіряє subject — уникаємо .local
+  const subject =
+    rawSubject && !rawSubject.endsWith(".local")
+      ? rawSubject
+      : "https://kanban-desktop.vercel.app";
   if (!pub || !priv) return false;
   if (!vapidInitialized) {
     webpush.setVapidDetails(subject, pub, priv);
@@ -96,15 +101,20 @@ export async function notifyTaskAssigned(
 
 export async function sendTestNotification(userId: string): Promise<{
   pushSent: number;
+  subscriptionsFound: number;
+  lastError: string | null;
   telegramSent: boolean;
   vapidConfigured: boolean;
   telegramConfigured: boolean;
 }> {
   const vapidConfigured = ensureVapid();
   let pushSent = 0;
+  let subscriptionsFound = 0;
+  let lastError: string | null = null;
 
   if (vapidConfigured) {
     const subs = await db.getPushSubscriptionsForUser(userId);
+    subscriptionsFound = subs.length;
     await Promise.all(
       subs.map(async (sub) => {
         try {
@@ -120,8 +130,17 @@ export async function sendTestNotification(userId: string): Promise<{
             })
           );
           pushSent++;
-        } catch {
-          // ignore
+        } catch (err: unknown) {
+          const statusCode =
+            typeof err === "object" && err !== null && "statusCode" in err
+              ? (err as { statusCode?: number }).statusCode
+              : undefined;
+          const msg =
+            err instanceof Error ? err.message : "Помилка відправки push";
+          lastError = statusCode ? `HTTP ${statusCode}: ${msg}` : msg;
+          if (statusCode === 404 || statusCode === 410) {
+            await db.removePushSubscription(sub.endpoint);
+          }
         }
       })
     );
@@ -141,7 +160,14 @@ export async function sendTestNotification(userId: string): Promise<{
     }
   }
 
-  return { pushSent, telegramSent, vapidConfigured, telegramConfigured };
+  return {
+    pushSent,
+    subscriptionsFound,
+    lastError,
+    telegramSent,
+    vapidConfigured,
+    telegramConfigured,
+  };
 }
 
 async function sendTelegramMessage(

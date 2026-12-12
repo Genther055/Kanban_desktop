@@ -99,13 +99,19 @@ export function ProfileModal({
       const data = await res.json();
       if (res.ok) {
         if (data.pushSent > 0) {
-          setFeedback(`Тестове сповіщення надіслано на ваш телефон!`);
+          setFeedback(
+            `Тестове сповіщення надіслано (${data.pushSent} пристр.)! Якщо iPhone відкритий — згорніть додаток, щоб побачити банер.`
+          );
         } else if (!data.vapidConfigured) {
           setFeedback("Сповіщення ще не активовані на сервері.");
-        } else {
+        } else if (data.lastError) {
+          setFeedback(`Помилка доставки: ${data.lastError}`);
+        } else if (data.subscriptionsFound === 0) {
           setFeedback(
-            "Спочатку натисніть «Увімкнути на цьому телефоні», а потім повторіть тест."
+            "Цей акаунт ще не підписаний на Push. Натисніть «Увімкнути на цьому телефоні» під цим акаунтом."
           );
+        } else {
+          setFeedback("Не вдалося доставити сповіщення. Спробуйте ще раз.");
         }
       }
     } finally {
