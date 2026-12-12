@@ -10,6 +10,7 @@ export async function GET() {
       storageMode: db.isSupabase() ? "supabase" : "local",
       vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || null,
       telegramBotUsername: process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || null,
+      aiVoiceEnabled: Boolean(process.env.GEMINI_API_KEY),
     });
   } catch (err) {
     console.error("GET /api/auth/me error:", err);

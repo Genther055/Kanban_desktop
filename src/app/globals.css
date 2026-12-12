@@ -70,3 +70,11 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Великий режим для старших працівників (60+): збільшений шрифт та зручні кнопки */
+html.large-mode {
+  font-size: 118%;
+}
+html.large-mode button {
+  min-height: 44px;
+}

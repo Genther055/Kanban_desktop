@@ -14,6 +14,9 @@ import {
   History,
   Send,
   X,
+  BarChart3,
+  Loader2,
+  CheckCircle2,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -27,7 +30,11 @@ import {
   TaskWithUsers,
 } from "@/lib/types";
 import { isTodayIso } from "@/lib/time";
-import { useVoiceRecognition } from "@/lib/voice";
+import {
+  AiTranscribeSingleResult,
+  useAiAudioRecorder,
+  useVoiceRecognition,
+} from "@/lib/voice";
 import { LoginView } from "./LoginView";
 import { TaskCard } from "./TaskCard";
 import { TaskModal } from "./TaskModal";
@@ -37,6 +44,7 @@ import { ProfileModal } from "./ProfileModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { ActivityLogModal } from "./ActivityLogModal";
 import { InstallAppBanner } from "./InstallAppBanner";
+import { AnalyticsModal } from "./AnalyticsModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -46,6 +54,9 @@ export function KanbanApp() {
   const [telegramBotUsername, setTelegramBotUsername] = useState<string | null>(
     null
   );
+  const [aiVoiceEnabled, setAiVoiceEnabled] = useState(false);
+  const [largeMode, setLargeMode] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const [users, setUsers] = useState<SafeUser[]>([]);
   const [tasks, setTasks] = useState<TaskWithUsers[]>([]);
@@ -78,6 +89,29 @@ export function KanbanApp() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showActivityLog, setShowActivityLog] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  }, []);
+
+  // Load saved Large Mode preference (60+)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = localStorage.getItem("kanban_large_mode") === "1";
+    setLargeMode(saved);
+    document.documentElement.classList.toggle("large-mode", saved);
+  }, []);
+
+  function handleToggleLargeMode(enabled: boolean) {
+    setLargeMode(enabled);
+    localStorage.setItem("kanban_large_mode", enabled ? "1" : "0");
+    document.documentElement.classList.toggle("large-mode", enabled);
+    showToast(enabled ? "Увімкнено великий шрифт" : "Звичайний розмір шрифту");
+  }
 
   const handleQuickVoiceSegment = useCallback((segment: string) => {
     const clean = segment.trim();
@@ -88,10 +122,26 @@ export function KanbanApp() {
     );
   }, []);
 
+  const handleQuickAiResult = useCallback((res: AiTranscribeSingleResult) => {
+    if (res.title) {
+      setQuickTitle(res.title);
+    }
+  }, []);
+
   const quickVoice = useVoiceRecognition({
     keepAlive: true,
     onCommit: handleQuickVoiceSegment,
   });
+
+  const quickAiVoice = useAiAudioRecorder({
+    mode: "single",
+    onSingleResult: handleQuickAiResult,
+  });
+
+  const isQuickRecording = aiVoiceEnabled
+    ? quickAiVoice.recording
+    : quickVoice.listening;
+  const isQuickProcessing = aiVoiceEnabled && quickAiVoice.processing;
 
   // Register Service Worker for PWA & Push
   useEffect(() => {
@@ -109,6 +159,7 @@ export function KanbanApp() {
         setStorageMode(data.storageMode || "local");
         setVapidPublicKey(data.vapidPublicKey || null);
         setTelegramBotUsername(data.telegramBotUsername || null);
+        setAiVoiceEnabled(Boolean(data.aiVoiceEnabled));
         if (data.user) {
           setUser(data.user);
           const allowed = new Set<DepartmentId>([data.user.department]);
@@ -187,6 +238,7 @@ export function KanbanApp() {
       .join(" ")
       .trim();
     if (quickVoice.listening) quickVoice.stop();
+    if (quickAiVoice.recording) quickAiVoice.stop();
     const title = combined;
     if (!title || !user) return;
     setQuickSaving(true);
@@ -205,6 +257,7 @@ export function KanbanApp() {
         setQuickTitle("");
         setMobileColumn("todo");
         fetchData(false);
+        showToast("Задачу додано у «Виконати»");
       }
     } finally {
       setQuickSaving(false);
@@ -250,6 +303,9 @@ export function KanbanApp() {
     if (res.ok) {
       const data = await res.json();
       setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
+      if (newStatus === "in_progress") showToast("Переведено у «В роботі»");
+      else if (newStatus === "done") showToast("Задачу виконано!");
+      else showToast("Повернуто у «Виконати»");
     } else {
       fetchData(false);
     }
@@ -440,14 +496,24 @@ export function KanbanApp() {
             </button>
 
             {user.role === "admin" && (
-              <button
-                type="button"
-                onClick={() => setShowAdminModal(true)}
-                className="p-2 rounded-full text-zinc-700 hover:bg-white/70 transition"
-                title="Працівники та коди"
-              >
-                <Shield className="w-4 h-4" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowAnalytics(true)}
+                  className="p-2 rounded-full text-zinc-700 hover:bg-white/70 transition"
+                  title="Аналітика та KPI"
+                >
+                  <BarChart3 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAdminModal(true)}
+                  className="p-2 rounded-full text-zinc-700 hover:bg-white/70 transition"
+                  title="Працівники та коди"
+                >
+                  <Shield className="w-4 h-4" />
+                </button>
+              </>
             )}
 
             <button
@@ -523,23 +589,34 @@ export function KanbanApp() {
             }
             onChange={(e) => setQuickTitle(e.target.value)}
             placeholder={
-              quickVoice.listening
-                ? "Слухаю... Говоріть задачу, потім натисніть стоп"
-                : "Швидко додати задачу собі..."
+              isQuickProcessing
+                ? "ШІ розшифровує голос..."
+                : isQuickRecording
+                  ? "Слухаю... Говоріть, потім натисніть стоп"
+                  : "Швидко додати задачу собі..."
             }
             className="flex-1 bg-transparent px-3 py-2 text-sm sm:text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
           />
           <button
             type="button"
-            onClick={quickVoice.toggle}
-            title="Надиктувати задачу голосом"
+            disabled={isQuickProcessing}
+            onClick={() =>
+              aiVoiceEnabled ? quickAiVoice.toggle() : quickVoice.toggle()
+            }
+            title={
+              aiVoiceEnabled
+                ? "Надиктувати задачу голосом (ШІ)"
+                : "Надиктувати задачу голосом"
+            }
             className={`p-2.5 rounded-xl transition shrink-0 ${
-              quickVoice.listening
+              isQuickRecording
                 ? "bg-rose-500 text-white animate-pulse"
                 : "bg-white/75 hover:bg-white text-zinc-600"
             }`}
           >
-            {quickVoice.listening ? (
+            {isQuickProcessing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : isQuickRecording ? (
               <MicOff className="w-4 h-4" />
             ) : (
               <Mic className="w-4 h-4" />
@@ -769,20 +846,36 @@ export function KanbanApp() {
           task={taskModal.task}
           handoffSource={taskModal.handoffSource}
           autoStartVoice={taskModal.autoStartVoice}
+          aiVoiceEnabled={aiVoiceEnabled}
           onClose={() => setTaskModal(null)}
-          onSaved={() => fetchData(false)}
+          onSaved={() => {
+            fetchData(false);
+            showToast(
+              taskModal.mode === "edit" ? "Зміни збережено" : "Задачу створено"
+            );
+          }}
         />
       )}
 
       {showMorningModal && (
         <MorningPlanModal
           currentUser={user}
+          aiVoiceEnabled={aiVoiceEnabled}
           onClose={() => setShowMorningModal(false)}
           onCreated={() => {
             setSelectedDept(user.department);
             setMobileColumn("todo");
             fetchData(false);
+            showToast("Ранковий план додано у «Виконати»");
           }}
+        />
+      )}
+
+      {showAnalytics && user.role === "admin" && (
+        <AnalyticsModal
+          tasks={tasks}
+          users={users}
+          onClose={() => setShowAnalytics(false)}
         />
       )}
 
@@ -800,6 +893,8 @@ export function KanbanApp() {
           user={user}
           vapidPublicKey={vapidPublicKey}
           telegramBotUsername={telegramBotUsername}
+          largeMode={largeMode}
+          onToggleLargeMode={handleToggleLargeMode}
           onClose={() => setShowProfileModal(false)}
           onUpdated={(u) => setUser(u)}
           onLogout={handleLogout}
@@ -819,8 +914,19 @@ export function KanbanApp() {
         <ActivityLogModal
           currentUser={user}
           onClose={() => setShowActivityLog(false)}
-          onRestored={() => fetchData(false)}
+          onRestored={() => {
+            fetchData(false);
+            showToast("Задачу відновлено у «Виконати»");
+          }}
         />
+      )}
+
+      {/* Reassuring Toast Feedback */}
+      {toast && (
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-900/95 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 backdrop-blur-md">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toast}</span>
+        </div>
       )}
     </div>
   );

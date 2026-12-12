@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Bell, Send, KeyRound, LogOut, CheckCircle2 } from "lucide-react";
+import { X, Bell, Send, KeyRound, LogOut, CheckCircle2, Eye } from "lucide-react";
 import { DEPARTMENT_MAP, SafeUser } from "@/lib/types";
 
 interface ProfileModalProps {
   user: SafeUser;
   vapidPublicKey: string | null;
   telegramBotUsername: string | null;
+  largeMode: boolean;
+  onToggleLargeMode: (enabled: boolean) => void;
   onClose: () => void;
   onUpdated: (user: SafeUser) => void;
   onLogout: () => void;
@@ -28,6 +30,8 @@ export function ProfileModal({
   user,
   vapidPublicKey,
   telegramBotUsername,
+  largeMode,
+  onToggleLargeMode,
   onClose,
   onUpdated,
   onLogout,
@@ -152,6 +156,37 @@ export function ProfileModal({
         </div>
 
         <div className="p-5 space-y-5 overflow-y-auto flex-1">
+          {/* Large / Easy mode toggle (for 60+ comfort) */}
+          <div className="p-3.5 rounded-2xl bg-white/80 border border-zinc-200/80 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-zinc-900/8 text-zinc-800 flex items-center justify-center shrink-0">
+                <Eye className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-zinc-900">
+                  Великий шрифт і кнопки
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  Зручніше читати й натискати на телефоні
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onToggleLargeMode(!largeMode)}
+              className={`w-12 h-7 rounded-full transition p-0.5 shrink-0 ${
+                largeMode ? "bg-zinc-900" : "bg-zinc-300"
+              }`}
+              aria-label="Перемкнути великий режим"
+            >
+              <div
+                className={`w-6 h-6 rounded-full bg-white shadow-xs transition-transform ${
+                  largeMode ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+
           {/* Push notifications */}
           <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5">
             <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">

@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, Trash2, Flame, Clock, Send, Mic, MicOff } from "lucide-react";
+import {
+  X,
+  Trash2,
+  Flame,
+  Clock,
+  Send,
+  Mic,
+  MicOff,
+  Loader2,
+} from "lucide-react";
 import {
   DEPARTMENTS,
   DepartmentId,
@@ -11,7 +20,11 @@ import {
   TaskWithUsers,
 } from "@/lib/types";
 import { formatDuration, formatFullDateTime } from "@/lib/time";
-import { useVoiceRecognition } from "@/lib/voice";
+import {
+  AiTranscribeSingleResult,
+  useAiAudioRecorder,
+  useVoiceRecognition,
+} from "@/lib/voice";
 
 interface TaskModalProps {
   mode: "create" | "edit" | "handoff";
@@ -21,6 +34,7 @@ interface TaskModalProps {
   task?: TaskWithUsers | null;
   handoffSource?: TaskWithUsers | null;
   autoStartVoice?: boolean;
+  aiVoiceEnabled?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -33,6 +47,7 @@ export function TaskModal({
   task,
   handoffSource,
   autoStartVoice = false,
+  aiVoiceEnabled = false,
   onClose,
   onSaved,
 }: TaskModalProps) {
@@ -90,9 +105,28 @@ export function TaskModal({
     }
   }, []);
 
+  const handleAiResult = useCallback(
+    (res: AiTranscribeSingleResult) => {
+      if (res.title) setTitle(res.title);
+      if (res.description) setDescription(res.description);
+      if (res.priority === "urgent") setPriority("urgent");
+      if (res.assigneeId) {
+        setAssignedTo(res.assigneeId);
+        const found = users.find((u) => u.id === res.assigneeId);
+        if (found) setDepartment(found.department);
+      }
+    },
+    [users]
+  );
+
   const voice = useVoiceRecognition({
     keepAlive: true,
     onCommit: handleVoiceSegment,
+  });
+
+  const aiVoice = useAiAudioRecorder({
+    mode: "single",
+    onSingleResult: handleAiResult,
   });
 
   const autoStartedRef = useRef(false);
@@ -101,13 +135,21 @@ export function TaskModal({
       autoStartedRef.current = true;
       setVoiceTarget("title");
       const timer = setTimeout(() => {
-        voice.start();
+        if (aiVoiceEnabled) {
+          aiVoice.start();
+        } else {
+          voice.start();
+        }
       }, 150);
       return () => clearTimeout(timer);
     }
-  }, [autoStartVoice, voice]);
+  }, [autoStartVoice, aiVoiceEnabled, aiVoice, voice]);
 
   function toggleVoiceFor(target: "title" | "description") {
+    if (aiVoiceEnabled && target === "title") {
+      aiVoice.toggle();
+      return;
+    }
     if (voice.listening && voiceTarget === target) {
       voice.stop();
       return;
@@ -263,14 +305,20 @@ export function TaskModal({
               </label>
               <button
                 type="button"
+                disabled={aiVoiceEnabled && aiVoice.processing}
                 onClick={() => toggleVoiceFor("title")}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                  voice.listening && voiceTarget === "title"
+                  (aiVoiceEnabled ? aiVoice.recording : voice.listening && voiceTarget === "title")
                     ? "bg-rose-600 text-white animate-pulse"
                     : "bg-blue-50 text-blue-700 hover:bg-blue-100"
                 }`}
               >
-                {voice.listening && voiceTarget === "title" ? (
+                {aiVoiceEnabled && aiVoice.processing ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Обробка ШІ...
+                  </>
+                ) : (aiVoiceEnabled ? aiVoice.recording : voice.listening && voiceTarget === "title") ? (
                   <>
                     <MicOff className="w-3.5 h-3.5" />
                     Стоп
@@ -278,7 +326,7 @@ export function TaskModal({
                 ) : (
                   <>
                     <Mic className="w-3.5 h-3.5" />
-                    Голосом
+                    {aiVoiceEnabled ? "Голосом (ШІ)" : "Голосом"}
                   </>
                 )}
               </button>
@@ -345,9 +393,9 @@ export function TaskModal({
             )}
           </div>
 
-          {voice.error && (
+          {(voice.error || aiVoice.error) && (
             <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-              {voice.error}
+              {aiVoice.error || voice.error}
             </div>
           )}
 

@@ -292,3 +292,161 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
     toggle,
   };
 }
+
+export interface AiTranscribeSingleResult {
+  title: string;
+  description: string;
+  priority: "normal" | "urgent";
+  assigneeId: string | null;
+}
+
+export interface UseAiVoiceOptions {
+  mode: "single" | "list";
+  onSingleResult?: (res: AiTranscribeSingleResult) => void;
+  onListResult?: (tasks: string[]) => void;
+}
+
+/**
+ * Запис реального аудіо через MediaRecorder (працює на iPhone Safari та Android Chrome)
+ * + ШІ-розпізнавання та формулювання задач через Gemini 2.5 Flash.
+ */
+export function useAiAudioRecorder(options: UseAiVoiceOptions) {
+  const { mode, onSingleResult, onListResult } = options;
+  const [recording, setRecording] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const onSingleRef = useRef(onSingleResult);
+  const onListRef = useRef(onListResult);
+  useEffect(() => {
+    onSingleRef.current = onSingleResult;
+    onListRef.current = onListResult;
+  }, [onSingleResult, onListResult]);
+
+  const stopStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      try {
+        mediaRecorderRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      stopStream();
+    };
+  }, [stopStream]);
+
+  const stop = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    setRecording(false);
+  }, []);
+
+  const start = useCallback(async () => {
+    setError(null);
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setError("Браузер не підтримує запис мікрофона.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
+
+      const preferredTypes = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/aac",
+      ];
+      const supportedMime =
+        typeof MediaRecorder !== "undefined"
+          ? preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || ""
+          : "";
+
+      const recorder = supportedMime
+        ? new MediaRecorder(stream, { mimeType: supportedMime })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stopStream();
+        const blob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || supportedMime || "audio/webm",
+        });
+        chunksRef.current = [];
+        if (blob.size < 200) return;
+
+        setProcessing(true);
+        try {
+          const form = new FormData();
+          form.append("audio", blob, "voice.audio");
+          form.append("mode", mode);
+
+          const res = await fetch("/api/voice/transcribe", {
+            method: "POST",
+            body: form,
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setError(data.error || "Не вдалося розпізнати голос");
+          } else if (mode === "list") {
+            onListRef.current?.(data.tasks || []);
+          } else {
+            onSingleRef.current?.({
+              title: data.title || "",
+              description: data.description || "",
+              priority: data.priority === "urgent" ? "urgent" : "normal",
+              assigneeId: data.assigneeId || null,
+            });
+          }
+        } catch {
+          setError("Помилка передачі аудіо на сервер");
+        } finally {
+          setProcessing(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setError("Дозвольте доступ до мікрофона в налаштуваннях телефону.");
+      stopStream();
+      setRecording(false);
+    }
+  }, [mode, stopStream]);
+
+  const toggle = useCallback(() => {
+    if (recording) {
+      stop();
+    } else if (!processing) {
+      start();
+    }
+  }, [recording, processing, start, stop]);
+
+  return {
+    recording,
+    processing,
+    error,
+    start,
+    stop,
+    toggle,
+  };
+}
