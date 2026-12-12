@@ -501,6 +501,20 @@ export function TaskModal({
                 <span className="text-slate-400">Створено:</span>{" "}
                 {formatFullDateTime(task.created_at)}
               </div>
+              {task.created_by !== task.assigned_to && (
+                <div>
+                  <span className="text-slate-400">Переглянуто виконавцем:</span>{" "}
+                  {task.seen_at ? (
+                    <span className="text-sky-700 font-medium">
+                      ✓✓ {formatFullDateTime(task.seen_at)}
+                    </span>
+                  ) : task.status !== "todo" ? (
+                    <span className="text-sky-700 font-medium">✓✓ Взято в роботу</span>
+                  ) : (
+                    <span className="text-slate-400">✓ Ще не переглянуто</span>
+                  )}
+                </div>
+              )}
               {task.started_at && (
                 <div>
                   <span className="text-slate-400">Взято в роботу:</span>{" "}

@@ -539,6 +539,7 @@ export const db = {
       assigned_to: i.assigned_to,
       source_task_id: i.source_task_id ?? null,
       created_at: now,
+      seen_at: i.created_by === i.assigned_to ? now : null,
       started_at: null,
       completed_at: null,
       updated_at: now,
@@ -588,6 +589,30 @@ export const db = {
     store.tasks = store.tasks.filter((t) => t.id !== id);
     writeLocalStore(store);
     return store.tasks.length < before;
+  },
+
+  async markTasksSeen(userId: string): Promise<void> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase()
+        .from("tasks")
+        .update({ seen_at: now })
+        .eq("assigned_to", userId)
+        .is("seen_at", null);
+      if (error) {
+        // Ігноруємо, якщо колонку seen_at ще не додано в Supabase
+      }
+      return;
+    }
+    const store = readLocalStore();
+    let changed = false;
+    for (const t of store.tasks) {
+      if (t.assigned_to === userId && !t.seen_at) {
+        t.seen_at = now;
+        changed = true;
+      }
+    }
+    if (changed) writeLocalStore(store);
   },
 
   // ==================== NOTIFICATIONS ====================

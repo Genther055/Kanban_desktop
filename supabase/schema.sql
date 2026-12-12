@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   assigned_to UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   source_task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  seen_at TIMESTAMPTZ,
   started_at TIMESTAMPTZ,
   completed_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()

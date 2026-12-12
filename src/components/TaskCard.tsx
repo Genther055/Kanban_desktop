@@ -5,6 +5,7 @@ import {
   Clock,
   Play,
   Check,
+  CheckCheck,
   RotateCcw,
   Flame,
   Timer,
@@ -87,13 +88,49 @@ export function TaskCard({
         </p>
       )}
 
-      {/* Author note (only emphasized if created by someone else) */}
-      <div className="mt-2 text-[11px] text-zinc-400 truncate">
-        Створив(ла):{" "}
-        <span className={isAssignedByOther ? "text-zinc-600 font-medium" : ""}>
-          {task.creator_name}
+      {/* Author note + read receipt (✓ / ✓✓) for tasks assigned by others */}
+      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+        <span className="truncate">
+          Створив(ла):{" "}
+          <span
+            className={isAssignedByOther ? "text-zinc-600 font-medium" : ""}
+          >
+            {task.creator_name}
+          </span>
+          {isAssignedByOther && creatorDept
+            ? ` · ${creatorDept.shortName}`
+            : ""}
         </span>
-        {isAssignedByOther && creatorDept ? ` · ${creatorDept.shortName}` : ""}
+
+        {isAssignedByOther && (
+          <span
+            className={`inline-flex items-center gap-0.5 shrink-0 ${
+              task.seen_at || task.status !== "todo"
+                ? "text-sky-600 font-medium"
+                : "text-zinc-400"
+            }`}
+            title={
+              task.seen_at
+                ? `Виконавець переглянув(ла): ${formatTimeShort(task.seen_at)}`
+                : task.status !== "todo"
+                  ? "Взято в роботу"
+                  : "Доставлено · ще не переглянуто виконавцем"
+            }
+          >
+            {task.seen_at || task.status !== "todo" ? (
+              <>
+                <CheckCheck className="w-3.5 h-3.5" />
+                {task.seen_at && (
+                  <span className="text-[10px]">
+                    {formatTimeShort(task.seen_at)}
+                  </span>
+                )}
+              </>
+            ) : (
+              <Check className="w-3.5 h-3.5" />
+            )}
+          </span>
+        )}
       </div>
 
       {/* Tactile action button */}

@@ -11,8 +11,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Не авторизовано" }, { status: 401 });
     }
 
-    // Фіксуємо, що працівник зараз онлайн на дошці
+    // Фіксуємо, що працівник зараз онлайн і побачив призначені йому задачі (✓✓)
     db.touchUserPresence(current.id).catch(() => {});
+    db.markTasksSeen(current.id).catch(() => {});
 
     const { searchParams } = new URL(request.url);
     const deptParam = searchParams.get("department");
@@ -47,8 +48,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Не авторизовано" }, { status: 401 });
     }
 
-    // Фіксуємо, що працівник зараз онлайн на дошці
+    // Фіксуємо, що працівник зараз онлайн і побачив призначені йому задачі (✓✓)
     db.touchUserPresence(current.id).catch(() => {});
+    db.markTasksSeen(current.id).catch(() => {});
 
     const body = await request.json();
 
