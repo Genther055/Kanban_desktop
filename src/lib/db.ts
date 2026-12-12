@@ -3,6 +3,8 @@ import fs from "fs";
 import path from "path";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
+  ActivityAction,
+  ActivityLogRecord,
   DepartmentId,
   NotificationRecord,
   PushSubscriptionRecord,
@@ -69,6 +71,7 @@ interface LocalStoreData {
   tasks: TaskRecord[];
   notifications: NotificationRecord[];
   push_subscriptions: PushSubscriptionRecord[];
+  activity_logs?: ActivityLogRecord[];
 }
 
 function getSupabaseUrl(): string | undefined {
@@ -226,6 +229,7 @@ function createSeedData(): LocalStoreData {
     tasks,
     notifications: [],
     push_subscriptions: [],
+    activity_logs: [],
   };
 }
 
@@ -716,5 +720,86 @@ export const db = {
       (s) => s.endpoint !== endpoint
     );
     writeLocalStore(store);
+  },
+
+  // ==================== ACTIVITY LOGS ====================
+
+  async createActivityLog(input: {
+    action: ActivityAction;
+    task_id: string | null;
+    task_title: string;
+    department: DepartmentId;
+    actor_id: string;
+    actor_name: string;
+    details?: string;
+  }): Promise<void> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase().from("activity_logs").insert({
+        action: input.action,
+        task_id: input.task_id,
+        task_title: input.task_title,
+        department: input.department,
+        actor_id: input.actor_id,
+        actor_name: input.actor_name,
+        details: input.details ?? "",
+        created_at: now,
+      });
+      if (error) {
+        console.error("activity_logs insert error:", error.message);
+      }
+      return;
+    }
+    const store = readLocalStore();
+    if (!store.activity_logs) store.activity_logs = [];
+    store.activity_logs.unshift({
+      id: crypto.randomUUID(),
+      action: input.action,
+      task_id: input.task_id,
+      task_title: input.task_title,
+      department: input.department,
+      actor_id: input.actor_id,
+      actor_name: input.actor_name,
+      details: input.details ?? "",
+      created_at: now,
+    });
+    if (store.activity_logs.length > 500) {
+      store.activity_logs = store.activity_logs.slice(0, 500);
+    }
+    writeLocalStore(store);
+  },
+
+  async listActivityLogs(filters?: {
+    departments?: DepartmentId[];
+    limit?: number;
+  }): Promise<{ logs: ActivityLogRecord[]; tableMissing?: boolean }> {
+    const limit = filters?.limit ?? 150;
+    if (isSupabaseConfigured()) {
+      let query = getSupabase()
+        .from("activity_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (filters?.departments && filters.departments.length > 0) {
+        query = query.in("department", filters.departments);
+      }
+      const { data, error } = await query;
+      if (error) {
+        console.error("activity_logs select error:", error.message);
+        return { logs: [], tableMissing: true };
+      }
+      return { logs: (data ?? []) as ActivityLogRecord[] };
+    }
+    const store = readLocalStore();
+    let logs = [...(store.activity_logs ?? [])];
+    if (filters?.departments && filters.departments.length > 0) {
+      const allowed = new Set(filters.departments);
+      logs = logs.filter((l) => allowed.has(l.department));
+    }
+    logs.sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    return { logs: logs.slice(0, limit) };
   },
 };

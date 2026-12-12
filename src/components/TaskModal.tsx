@@ -182,7 +182,13 @@ export function TaskModal({
 
   async function handleDelete() {
     if (!task) return;
-    if (!confirm("Видалити цю задачу?")) return;
+    if (
+      !confirm(
+        "Видалити цю задачу? Запис про видалення збережеться в журналі активності."
+      )
+    ) {
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
@@ -200,10 +206,12 @@ export function TaskModal({
 
   const canDelete =
     mode === "edit" &&
-    task &&
+    Boolean(task) &&
     (currentUser.role === "admin" ||
-      task.created_by === currentUser.id ||
-      task.assigned_to === currentUser.id);
+      task!.department === currentUser.department ||
+      task!.department === currentUser.secondary_department ||
+      task!.created_by === currentUser.id ||
+      task!.assigned_to === currentUser.id);
 
   const willNotifyOther = assignedTo && assignedTo !== currentUser.id;
 

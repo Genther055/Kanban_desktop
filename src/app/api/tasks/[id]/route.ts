@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db, UpdateTaskInput } from "@/lib/db";
 import { notifyTaskAssigned } from "@/lib/notifications";
-import { isValidDepartment, isValidStatus } from "@/lib/types";
+import { isValidDepartment, isValidStatus, TaskStatus } from "@/lib/types";
+
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: "Виконати",
+  in_progress: "В роботі",
+  done: "Готово",
+};
 
 export async function PATCH(
   request: Request,
@@ -100,6 +106,38 @@ export async function PATCH(
       });
     }
 
+    // Запис у журнал активності
+    if (updates.status && updates.status !== existing.status) {
+      const claimedNote =
+        updates.assigned_to === current.id && existing.assigned_to !== current.id
+          ? ` (перехоплено в роботу)`
+          : "";
+      await db.createActivityLog({
+        action: "moved",
+        task_id: updated.id,
+        task_title: updated.title,
+        department: updated.department,
+        actor_id: current.id,
+        actor_name: current.full_name,
+        details: `${STATUS_LABELS[existing.status]} → ${STATUS_LABELS[updates.status]}${claimedNote}`,
+      });
+    } else if (
+      updates.title ||
+      updates.assigned_to ||
+      updates.department ||
+      updates.priority
+    ) {
+      await db.createActivityLog({
+        action: "edited",
+        task_id: updated.id,
+        task_title: updated.title,
+        department: updated.department,
+        actor_id: current.id,
+        actor_name: current.full_name,
+        details: `Виконавець: ${updated.assignee_name}`,
+      });
+    }
+
     return NextResponse.json({ task: updated });
   } catch (err) {
     console.error("PATCH /api/tasks/[id] error:", err);
@@ -129,16 +167,32 @@ export async function DELETE(
       );
     }
 
+    const allowedDept =
+      existing.department === current.department ||
+      existing.department === current.secondary_department;
+
     if (
       current.role !== "admin" &&
+      !allowedDept &&
       existing.created_by !== current.id &&
       existing.assigned_to !== current.id
     ) {
       return NextResponse.json(
-        { error: "Видалити задачу може автор, виконавець або адмін" },
+        { error: "Немає доступу для видалення цієї задачі" },
         { status: 403 }
       );
     }
+
+    const assignee = await db.getUserById(existing.assigned_to);
+    await db.createActivityLog({
+      action: "deleted",
+      task_id: existing.id,
+      task_title: existing.title,
+      department: existing.department,
+      actor_id: current.id,
+      actor_name: current.full_name,
+      details: `Була в колонці «${STATUS_LABELS[existing.status]}» · Виконавець: ${assignee?.full_name ?? "Невідомо"}`,
+    });
 
     await db.deleteTask(id);
     return NextResponse.json({ ok: true });

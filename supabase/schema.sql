@@ -70,8 +70,26 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 
 CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_id ON push_subscriptions(user_id);
 
+-- 5. Журнал активності (створення, переміщення, редагування, видалення задач)
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  action TEXT NOT NULL CHECK (action IN ('created', 'moved', 'edited', 'deleted')),
+  task_id UUID,
+  task_title TEXT NOT NULL,
+  department TEXT NOT NULL,
+  actor_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  actor_name TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON activity_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_activity_logs_department ON activity_logs(department);
+CREATE INDEX IF NOT EXISTS idx_activity_logs_action ON activity_logs(action);
+
 -- Увімкнути RLS (доступ іде через серверний API із SUPABASE_SERVICE_ROLE_KEY)
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;

@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   User as UserIcon,
   Mic,
+  History,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -31,6 +32,7 @@ import { MorningPlanModal } from "./MorningPlanModal";
 import { AdminModal } from "./AdminModal";
 import { ProfileModal } from "./ProfileModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
+import { ActivityLogModal } from "./ActivityLogModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -66,6 +68,7 @@ export function KanbanApp() {
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showActivityLog, setShowActivityLog] = useState(false);
 
   // Register Service Worker for PWA & Push
   useEffect(() => {
@@ -375,6 +378,15 @@ export function KanbanApp() {
             >
               <Plus className="w-4 h-4" />
               Нова задача
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowActivityLog(true)}
+              className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+              title="Журнал активності (включно з видаленими)"
+            >
+              <History className="w-5 h-5" />
             </button>
 
             <button
@@ -698,6 +710,13 @@ export function KanbanApp() {
           onClose={() => setShowNotifications(false)}
           onMarkAllRead={handleMarkAllRead}
           onSelectNotification={handleSelectNotification}
+        />
+      )}
+
+      {showActivityLog && (
+        <ActivityLogModal
+          currentUser={user}
+          onClose={() => setShowActivityLog(false)}
         />
       )}
     </div>

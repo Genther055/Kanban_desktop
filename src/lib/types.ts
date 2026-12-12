@@ -195,6 +195,20 @@ export interface PushSubscriptionRecord {
   created_at: string;
 }
 
+export type ActivityAction = "created" | "moved" | "edited" | "deleted";
+
+export interface ActivityLogRecord {
+  id: string;
+  action: ActivityAction;
+  task_id: string | null;
+  task_title: string;
+  department: DepartmentId;
+  actor_id: string;
+  actor_name: string;
+  details: string;
+  created_at: string;
+}
+
 export function isValidDepartment(val: string): val is DepartmentId {
   return val in DEPARTMENT_MAP;
 }

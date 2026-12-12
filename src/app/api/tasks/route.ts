@@ -79,9 +79,18 @@ export async function POST(request: Request) {
 
       const created = await db.createTasks(inputs);
 
-      // Надіслати сповіщення, якщо задача призначена іншому працівнику
+      // Записати в журнал активності + сповістити, якщо призначено іншому
       await Promise.all(
         created.map(async (task) => {
+          await db.createActivityLog({
+            action: "created",
+            task_id: task.id,
+            task_title: task.title,
+            department: task.department,
+            actor_id: current.id,
+            actor_name: current.full_name,
+            details: `Виконавець: ${task.assignee_name}`,
+          });
           if (task.assigned_to !== current.id) {
             await notifyTaskAssigned({
               recipientUserId: task.assigned_to,
@@ -132,6 +141,16 @@ export async function POST(request: Request) {
         source_task_id: body?.source_task_id || null,
       },
     ]);
+
+    await db.createActivityLog({
+      action: "created",
+      task_id: created.id,
+      task_title: created.title,
+      department: created.department,
+      actor_id: current.id,
+      actor_name: current.full_name,
+      details: `Виконавець: ${created.assignee_name}${created.priority === "urgent" ? " · Терміново" : ""}`,
+    });
 
     let notifyResult = null;
     if (created.assigned_to !== current.id) {
