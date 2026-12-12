@@ -6,7 +6,6 @@ import QRCode from "qrcode";
 import {
   Download,
   Share,
-  Smartphone,
   Printer,
   ArrowLeft,
   CheckCircle2,
@@ -14,6 +13,8 @@ import {
   ExternalLink,
   Copy,
   Check,
+  PlusSquare,
+  ArrowDown,
 } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -32,11 +33,11 @@ export default function InstallPage() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [installedNow, setInstalledNow] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showQrOnMobile, setShowQrOnMobile] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // Реєструємо Service Worker, щоб Android Chrome дозволив миттєве встановлення
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
@@ -108,10 +109,12 @@ export default function InstallPage() {
     }
   }
 
+  const isMobile = platform === "ios" || platform === "android";
+
   return (
-    <div className="min-h-screen py-6 px-4 flex flex-col items-center">
-      {/* Top nav (hidden when printing poster) */}
-      <div className="w-full max-w-2xl flex items-center justify-between mb-4 print:hidden">
+    <div className="min-h-screen py-6 px-4 flex flex-col items-center justify-between">
+      {/* Top nav (hidden when printing) */}
+      <div className="w-full max-w-xl flex items-center justify-between mb-4 print:hidden">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full glass-surface text-xs font-medium text-zinc-700 hover:bg-white/85 transition"
@@ -120,11 +123,21 @@ export default function InstallPage() {
           На дошку
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => setShowQrOnMobile((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full glass-surface text-xs font-medium text-zinc-700"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              {showQrOnMobile ? "Сховати QR" : "QR"}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full glass-surface text-xs font-medium text-zinc-700 hover:bg-white/85 transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full glass-surface text-xs font-medium text-zinc-700 hover:bg-white/85 transition"
           >
             {copied ? (
               <>
@@ -138,22 +151,24 @@ export default function InstallPage() {
               </>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Роздрукувати QR
-          </button>
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Роздрукувати QR
+            </button>
+          )}
         </div>
       </div>
 
       {/* Main Card */}
-      <div className="w-full max-w-2xl glass-modal rounded-3xl p-6 sm:p-8 space-y-6 print:shadow-none print:border-0 print:bg-white">
-        {/* Title */}
-        <div className="text-center space-y-2">
-          <div className="w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-md border border-white">
+      <div className="w-full max-w-xl glass-modal rounded-3xl p-6 sm:p-8 space-y-6 my-auto print:shadow-none print:border-0 print:bg-white">
+        {/* App Header */}
+        <div className="text-center space-y-2.5">
+          <div className="w-20 h-20 mx-auto rounded-[22px] overflow-hidden shadow-lg border-2 border-white">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/icon-192.png"
@@ -162,147 +177,156 @@ export default function InstallPage() {
             />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-            Додаток «Канбан Команди»
+            Канбан Команди
           </h1>
           <p className="text-sm text-zinc-500">
-            Для Android та iPhone · Працює онлайн з Push-сповіщеннями
+            Робочий додаток для команди · iPhone та Android
           </p>
         </div>
 
-        {/* Already Installed State */}
+        {/* Already Installed */}
         {(isStandalone || installedNow) && (
-          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-center space-y-3 print:hidden">
-            <div className="inline-flex items-center gap-2 font-semibold text-sm">
+          <div className="p-5 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-center space-y-3 print:hidden">
+            <div className="inline-flex items-center gap-2 font-semibold text-base">
               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              Додаток встановлено на ваш телефон!
+              Додаток вже на вашому телефоні!
             </div>
             <div>
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm"
               >
-                Відкрити робочу дошку
+                Відкрити дошку
                 <ExternalLink className="w-4 h-4" />
               </Link>
             </div>
           </div>
         )}
 
-        {/* Direct Android 1-tap install button */}
-        {!isStandalone && !installedNow && deferredPrompt && (
-          <div className="p-4 rounded-2xl bg-zinc-900 text-white text-center space-y-3 print:hidden">
-            <div className="text-sm font-medium">
-              Натисніть кнопку нижче, щоб встановити додаток на телефон:
-            </div>
-            <button
-              type="button"
-              onClick={handleAndroidInstall}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-zinc-900 hover:bg-zinc-100 font-semibold text-base shadow-lg transition"
+        {/* ANDROID: 1-tap giant install button */}
+        {!isStandalone && !installedNow && platform === "android" && (
+          <div className="space-y-3 text-center print:hidden">
+            {deferredPrompt ? (
+              <button
+                type="button"
+                onClick={handleAndroidInstall}
+                className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 active:scale-[0.98] text-white font-semibold text-base shadow-xl shadow-zinc-900/20 transition"
+              >
+                <Download className="w-5 h-5" />
+                Встановити додаток на телефон
+              </button>
+            ) : (
+              <div className="p-4 rounded-2xl bg-white/80 border border-white text-left space-y-2 text-sm text-zinc-700">
+                <div className="font-semibold text-zinc-900">
+                  Як додати на екран Android:
+                </div>
+                <div>
+                  1. Натисніть <b>⋮</b> (три крапки) зверху справа в Chrome
+                </div>
+                <div>
+                  2. Оберіть <b>«Встановити додаток»</b>
+                </div>
+              </div>
+            )}
+            <Link
+              href="/"
+              className="inline-block text-xs font-medium text-zinc-500 hover:text-zinc-900 pt-1"
             >
-              <Download className="w-5 h-5" />
-              Встановити додаток «Канбан»
-            </button>
+              Або відкрити одразу в браузері →
+            </Link>
           </div>
         )}
 
-        {/* Platform-specific mobile instructions */}
+        {/* IPHONE: Ultra-clean 2-step visual guide */}
         {!isStandalone && !installedNow && platform === "ios" && (
-          <div className="p-4 rounded-2xl bg-white/80 border border-zinc-200 space-y-2.5 print:hidden">
-            <div className="font-semibold text-sm text-zinc-900 flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-zinc-700" />
-              Як встановити на iPhone (Safari):
+          <div className="space-y-3 print:hidden">
+            <div className="p-4 rounded-2xl bg-white/85 border border-white space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/12 text-blue-600 flex items-center justify-center shrink-0">
+                  <Share className="w-5 h-5" />
+                </div>
+                <div className="text-sm text-zinc-800">
+                  <b>1.</b> Натисніть <b>«Поділитися»</b> внизу екрана Safari
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-zinc-900/8 text-zinc-800 flex items-center justify-center shrink-0">
+                  <PlusSquare className="w-5 h-5" />
+                </div>
+                <div className="text-sm text-zinc-800">
+                  <b>2.</b> Оберіть <b>«На екран Домой»</b> → <b>«Додати»</b>
+                </div>
+              </div>
             </div>
-            <ol className="text-sm text-zinc-700 space-y-1.5 list-decimal list-inside">
-              <li>
-                Відкрийте цю сторінку в <b>Safari</b> (не всередині Telegram).
-              </li>
-              <li>
-                Натисніть кнопку <b className="inline-flex items-center gap-1"><Share className="w-3.5 h-3.5 text-blue-600" /> Поділитися</b> внизу екрана.
-              </li>
-              <li>
-                Оберіть <b>«На екран Домой»</b> → <b>«Додати»</b>.
-              </li>
-            </ol>
-            <div className="pt-2">
+
+            <div className="text-center">
               <Link
                 href="/"
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-zinc-900 text-white text-sm font-medium"
+                className="inline-block text-xs font-medium text-zinc-500 hover:text-zinc-900"
               >
-                Відкрити дошку зараз
+                Відкрити без встановлення →
               </Link>
             </div>
           </div>
         )}
 
-        {!isStandalone && !installedNow && platform === "android" && !deferredPrompt && (
-          <div className="p-4 rounded-2xl bg-white/80 border border-zinc-200 space-y-2.5 print:hidden">
-            <div className="font-semibold text-sm text-zinc-900 flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-zinc-700" />
-              Як встановити на Android (Chrome):
+        {/* QR Code Poster (shown on Desktop or when toggled on Mobile) */}
+        {(!isMobile || showQrOnMobile) && (
+          <div className="flex flex-col items-center text-center p-5 rounded-3xl bg-white/90 border border-zinc-200/70 space-y-4">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+              <QrCode className="w-4 h-4" />
+              Наведіть камеру телефону
             </div>
-            <ol className="text-sm text-zinc-700 space-y-1.5 list-decimal list-inside">
-              <li>
-                Натисніть меню <b>⋮</b> (три крапки) у правому верхньому кутку
-                Chrome.
-              </li>
-              <li>
-                Оберіть <b>«Встановити додаток»</b> або{" "}
-                <b>«Додати на головний екран»</b>.
-              </li>
-            </ol>
-            <div className="pt-2">
-              <Link
-                href="/"
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-zinc-900 text-white text-sm font-medium"
-              >
-                Відкрити дошку зараз
-              </Link>
+
+            {qrDataUrl ? (
+              <div className="p-3 bg-white rounded-2xl border border-zinc-200 shadow-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qrDataUrl}
+                  alt="QR-код для встановлення додатку Канбан"
+                  className="w-56 h-56 sm:w-64 sm:h-64"
+                />
+              </div>
+            ) : (
+              <div className="w-56 h-56 rounded-2xl bg-zinc-100 animate-pulse" />
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full text-left text-xs text-zinc-600 pt-1">
+              <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200/60 space-y-1">
+                <div className="font-bold text-zinc-900">🤖 Android</div>
+                <div>1. Скануйте QR-код камерою</div>
+                <div>2. Натисніть «Встановити додаток»</div>
+                <div>3. Оберіть ПІБ і введіть 3 цифри</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200/60 space-y-1">
+                <div className="font-bold text-zinc-900">🍎 iPhone</div>
+                <div>1. Скануйте QR-код камерою</div>
+                <div>2. Поділитися (↑) → «На екран Домой»</div>
+                <div>3. Оберіть ПІБ і введіть 3 цифри</div>
+              </div>
             </div>
+
+            {installUrl && (
+              <div className="text-[11px] font-mono text-zinc-400 break-all">
+                {installUrl}
+              </div>
+            )}
           </div>
         )}
-
-        {/* QR Code Poster Section */}
-        <div className="flex flex-col items-center text-center p-5 rounded-3xl bg-white/90 border border-zinc-200/80 space-y-4">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 uppercase tracking-wider">
-            <QrCode className="w-4 h-4" />
-            Наведіть камеру телефону
-          </div>
-
-          {qrDataUrl ? (
-            <div className="p-3 bg-white rounded-2xl border border-zinc-200 shadow-xs">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qrDataUrl}
-                alt="QR-код для встановлення додатку Канбан"
-                className="w-56 h-56 sm:w-64 sm:h-64"
-              />
-            </div>
-          ) : (
-            <div className="w-56 h-56 rounded-2xl bg-zinc-100 animate-pulse" />
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full text-left text-xs text-zinc-600 pt-2">
-            <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200/70 space-y-1">
-              <div className="font-bold text-zinc-900">🤖 Android (Chrome)</div>
-              <div>1. Відскануйте QR-код камерою</div>
-              <div>2. Натисніть «Встановити додаток»</div>
-              <div>3. Введіть своє ПІБ та 3-значний код</div>
-            </div>
-            <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200/70 space-y-1">
-              <div className="font-bold text-zinc-900">🍎 iPhone (Safari)</div>
-              <div>1. Відскануйте QR-код камерою</div>
-              <div>2. Поділитися (↑) → «На екран Домой»</div>
-              <div>3. Введіть своє ПІБ та 3-значний код</div>
-            </div>
-          </div>
-
-          {installUrl && (
-            <div className="text-[11px] font-mono text-zinc-400 break-all">
-              {installUrl}
-            </div>
-          )}
-        </div>
       </div>
+
+      {/* Animated arrow pointing straight down at iOS Safari Share button */}
+      {!isStandalone && !installedNow && platform === "ios" && !showQrOnMobile ? (
+        <div className="mt-6 flex flex-col items-center text-blue-600 animate-bounce print:hidden">
+          <span className="text-xs font-semibold mb-1">
+            Натисніть «Поділитися» тут внизу
+          </span>
+          <ArrowDown className="w-5 h-5" />
+        </div>
+      ) : (
+        <div className="h-4" />
+      )}
     </div>
   );
 }
