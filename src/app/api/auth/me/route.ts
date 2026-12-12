@@ -2,16 +2,23 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword, toSafeUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    return NextResponse.json({
-      user,
-      storageMode: db.isSupabase() ? "supabase" : "local",
-      vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || null,
-      telegramBotUsername: process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || null,
-      aiVoiceEnabled: Boolean(process.env.GEMINI_API_KEY),
-    });
+    return NextResponse.json(
+      {
+        user,
+        storageMode: db.isSupabase() ? "supabase" : "local",
+        vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || null,
+        telegramBotUsername:
+          process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || null,
+        aiVoiceEnabled: Boolean(process.env.GEMINI_API_KEY),
+        appVersion: process.env.VERCEL_GIT_COMMIT_SHA || "local",
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("GET /api/auth/me error:", err);
     return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });

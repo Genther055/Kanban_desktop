@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Plus,
@@ -58,6 +58,7 @@ export function KanbanApp() {
   const [aiVoiceEnabled, setAiVoiceEnabled] = useState(false);
   const [largeMode, setLargeMode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const loadedVersionRef = useRef<string | null>(null);
 
   const [users, setUsers] = useState<SafeUser[]>([]);
   const [tasks, setTasks] = useState<TaskWithUsers[]>([]);
@@ -161,6 +162,9 @@ export function KanbanApp() {
         setVapidPublicKey(data.vapidPublicKey || null);
         setTelegramBotUsername(data.telegramBotUsername || null);
         setAiVoiceEnabled(Boolean(data.aiVoiceEnabled));
+        if (data.appVersion) {
+          loadedVersionRef.current = data.appVersion;
+        }
         if (data.user) {
           setUser(data.user);
           const allowed = new Set<DepartmentId>([data.user.department]);
@@ -212,7 +216,25 @@ export function KanbanApp() {
     }
   }, []);
 
-  // Fetch on login + poll every 10s + refresh on tab focus
+  // Автоматична перевірка оновлень додатку (важливо для встановленого PWA на iPhone!)
+  const checkForAppUpdate = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (
+        data.appVersion &&
+        loadedVersionRef.current &&
+        data.appVersion !== loadedVersionRef.current
+      ) {
+        window.location.reload();
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Fetch on login + poll every 10s + refresh & auto-update check on tab/app resume
   useEffect(() => {
     if (!user) return;
     fetchData(false);
@@ -223,13 +245,20 @@ export function KanbanApp() {
       }
     }, 10_000);
 
-    const onFocus = () => fetchData(false);
-    window.addEventListener("focus", onFocus);
+    const onResume = () => {
+      if (document.visibilityState === "visible") {
+        fetchData(false);
+        checkForAppUpdate();
+      }
+    };
+    window.addEventListener("focus", onResume);
+    document.addEventListener("visibilitychange", onResume);
     return () => {
       clearInterval(interval);
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", onResume);
+      document.removeEventListener("visibilitychange", onResume);
     };
-  }, [user, fetchData]);
+  }, [user, fetchData, checkForAppUpdate]);
 
   // Effortless inline quick-add submit
   async function handleQuickAdd(e: React.FormEvent) {
@@ -453,11 +482,11 @@ export function KanbanApp() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowMorningModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-500/25 text-amber-900 text-xs font-medium transition"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-500/25 text-amber-900 text-xs font-medium transition shrink-0"
               title="Ранковий список задач"
             >
               <Sun className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -467,7 +496,7 @@ export function KanbanApp() {
             <button
               type="button"
               onClick={() => setTaskModal({ mode: "create" })}
-              className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Створити задачу
@@ -476,7 +505,7 @@ export function KanbanApp() {
             <button
               type="button"
               onClick={() => setShowActivityLog(true)}
-              className="p-2 rounded-full text-zinc-600 hover:bg-white/70 transition"
+              className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Журнал активності"
             >
               <History className="w-4 h-4" />
@@ -485,12 +514,12 @@ export function KanbanApp() {
             <button
               type="button"
               onClick={() => setShowNotifications(true)}
-              className="relative p-2 rounded-full text-zinc-600 hover:bg-white/70 transition"
+              className="relative p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Сповіщення"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
@@ -501,15 +530,15 @@ export function KanbanApp() {
                 <button
                   type="button"
                   onClick={() => setShowAnalytics(true)}
-                  className="p-2 rounded-full text-zinc-700 hover:bg-white/70 transition"
-                  title="Аналітика та KPI"
+                  className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
+                  title="Статистика команди"
                 >
                   <BarChart3 className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAdminModal(true)}
-                  className="p-2 rounded-full text-zinc-700 hover:bg-white/70 transition"
+                  className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
                   title="Працівники та коди"
                 >
                   <Shield className="w-4 h-4" />
@@ -520,7 +549,7 @@ export function KanbanApp() {
             <button
               type="button"
               onClick={() => setShowProfileModal(true)}
-              className="p-2 rounded-full text-zinc-600 hover:bg-white/70 transition"
+              className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Профіль"
             >
               <UserIcon className="w-4 h-4" />
