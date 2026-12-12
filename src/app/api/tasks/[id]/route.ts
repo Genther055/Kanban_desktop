@@ -135,10 +135,11 @@ export async function PATCH(
     }
     if (
       updates.description !== undefined &&
+      existing.description.trim().length > 0 &&
       updates.description !== existing.description
     ) {
       changeParts.push(
-        `Коментар: «${existing.description || "порожньо"}» → «${updates.description || "порожньо"}»`
+        `Коментар: «${existing.description}» → «${updates.description || "видалено"}»`
       );
     }
     if (assigneeChanged) {
