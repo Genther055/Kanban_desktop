@@ -130,6 +130,7 @@ export interface UserRecord {
   role: UserRole;
   telegram_chat_id: string | null;
   is_active: boolean;
+  last_seen_at?: string | null;
   created_at: string;
 }
 
@@ -142,6 +143,7 @@ export interface SafeUser {
   role: UserRole;
   telegram_chat_id: string | null;
   is_active: boolean;
+  last_seen_at?: string | null;
   created_at: string;
   pin_code?: string | null;
 }

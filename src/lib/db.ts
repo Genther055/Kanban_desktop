@@ -434,6 +434,26 @@ export const db = {
     return store.users.length < before;
   },
 
+  async touchUserPresence(userId: string): Promise<void> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase()
+        .from("users")
+        .update({ last_seen_at: now })
+        .eq("id", userId);
+      if (error) {
+        // Ігноруємо, якщо колонку last_seen_at ще не додано в Supabase
+      }
+      return;
+    }
+    const store = readLocalStore();
+    const idx = store.users.findIndex((u) => u.id === userId);
+    if (idx !== -1) {
+      store.users[idx].last_seen_at = now;
+      writeLocalStore(store);
+    }
+  },
+
   // ==================== TASKS ====================
 
   async listTasks(filters?: {

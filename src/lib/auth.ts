@@ -82,6 +82,7 @@ export function toSafeUser(user: UserRecord, includePin = false): SafeUser {
     role: user.role,
     telegram_chat_id: user.telegram_chat_id,
     is_active: user.is_active,
+    last_seen_at: user.last_seen_at ?? null,
     created_at: user.created_at,
     ...(includePin ? { pin_code: user.pin_code ?? null } : {}),
   };

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL DEFAULT 'employee' CHECK (role IN ('admin', 'employee')),
   telegram_chat_id TEXT,
   is_active BOOLEAN NOT NULL DEFAULT true,
+  last_seen_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

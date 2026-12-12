@@ -17,6 +17,7 @@ import {
   BarChart3,
   Loader2,
   CheckCircle2,
+  Users,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -46,6 +47,7 @@ import { ActivityLogModal } from "./ActivityLogModal";
 import { InstallAppBanner } from "./InstallAppBanner";
 import { AnalyticsModal } from "./AnalyticsModal";
 import { PushPromptBanner } from "./PushPromptBanner";
+import { isUserOnline, TeamPresenceModal } from "./TeamPresenceModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -92,6 +94,7 @@ export function KanbanApp() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showActivityLog, setShowActivityLog] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showTeamPresence, setShowTeamPresence] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -413,6 +416,19 @@ export function KanbanApp() {
     return map;
   }, [tasks, visibleDepartments]);
 
+  // Працівники поточного відділу та скільки з них зараз у мережі
+  const deptTeamStats = useMemo(() => {
+    const members = users.filter(
+      (u) =>
+        u.is_active &&
+        u.role !== "admin" &&
+        (u.department === selectedDept ||
+          u.secondary_department === selectedDept)
+    );
+    const online = members.filter((u) => isUserOnline(u.last_seen_at)).length;
+    return { total: members.length, online };
+  }, [users, selectedDept]);
+
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tasks.filter((t) => {
@@ -700,6 +716,22 @@ export function KanbanApp() {
             >
               Тільки мої
             </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTeamPresence(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80 transition"
+              title="Хто у відділі зараз в мережі"
+            >
+              <Users className="w-3.5 h-3.5 text-zinc-500" />
+              <span>{deptTeamStats.total}</span>
+              {deptTeamStats.online > 0 && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  {deptTeamStats.online}
+                </span>
+              )}
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -954,6 +986,16 @@ export function KanbanApp() {
             fetchData(false);
             showToast("Задачу відновлено у «Виконати»");
           }}
+        />
+      )}
+
+      {showTeamPresence && (
+        <TeamPresenceModal
+          department={selectedDept}
+          users={users}
+          tasks={tasks}
+          currentUserId={user.id}
+          onClose={() => setShowTeamPresence(false)}
         />
       )}
 
