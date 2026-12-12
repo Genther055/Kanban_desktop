@@ -13,6 +13,7 @@ import {
   Dices,
   Copy,
   Sparkles,
+  QrCode,
 } from "lucide-react";
 import {
   DEPARTMENT_MAP,
@@ -389,15 +390,27 @@ export function AdminModal({
           </div>
 
           {tab === "list" && (
-            <button
-              type="button"
-              onClick={handleCopyPinList}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100"
-              title="Скопіювати список ПІБ і кодів"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Копіювати коди</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <a
+                href="/install"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800"
+                title="Відкрити QR-код для встановлення додатку на телефони"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>QR додатка</span>
+              </a>
+              <button
+                type="button"
+                onClick={handleCopyPinList}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                title="Скопіювати список ПІБ і кодів"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Копіювати коди</span>
+              </button>
+            </div>
           )}
         </div>
 
