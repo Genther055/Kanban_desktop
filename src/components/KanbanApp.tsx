@@ -549,9 +549,6 @@ export function KanbanApp() {
                 currentUserId={user.id}
                 onMove={handleMoveTask}
                 onOpen={(t) => setTaskModal({ mode: "edit", task: t })}
-                onHandoff={(t) =>
-                  setTaskModal({ mode: "handoff", handoffSource: t })
-                }
               />
             ))
           )}
@@ -604,9 +601,6 @@ export function KanbanApp() {
                         currentUserId={user.id}
                         onMove={handleMoveTask}
                         onOpen={(t) => setTaskModal({ mode: "edit", task: t })}
-                        onHandoff={(t) =>
-                          setTaskModal({ mode: "handoff", handoffSource: t })
-                        }
                         onDragStart={handleDragStart}
                       />
                     ))

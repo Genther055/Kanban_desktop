@@ -6,7 +6,6 @@ import {
   Play,
   CheckCircle2,
   RotateCcw,
-  Send,
   Flame,
   UserCheck,
   PenLine,
@@ -21,7 +20,6 @@ interface TaskCardProps {
   currentUserId: string;
   onMove: (taskId: string, newStatus: TaskStatus) => void;
   onOpen: (task: TaskWithUsers) => void;
-  onHandoff: (task: TaskWithUsers) => void;
   onDragStart?: (e: React.DragEvent, taskId: string) => void;
 }
 
@@ -30,7 +28,6 @@ export function TaskCard({
   currentUserId,
   onMove,
   onOpen,
-  onHandoff,
   onDragStart,
 }: TaskCardProps) {
   const isMine = task.assigned_to === currentUserId;
@@ -166,26 +163,12 @@ export function TaskCard({
           <button
             type="button"
             onClick={() => onMove(task.id, "in_progress")}
-            className="inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition"
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Повернути
+            Повернути в роботу
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={() => onHandoff(task)}
-          title="Передати наступну задачу іншому працівнику"
-          className={`inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-lg border text-xs font-medium transition ${
-            task.status === "done"
-              ? "flex-1 bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100"
-              : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-          }`}
-        >
-          <Send className="w-3.5 h-3.5" />
-          <span>Передати</span>
-        </button>
       </div>
 
       {/* Bottom time-tracking footer: timestamps of moves + active duration */}
