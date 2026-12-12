@@ -10,6 +10,8 @@ import {
   Flame,
   UserCheck,
   PenLine,
+  Timer,
+  ArrowRightLeft,
 } from "lucide-react";
 import { DEPARTMENT_MAP, TaskStatus, TaskWithUsers } from "@/lib/types";
 import { formatDuration, formatTimeShort } from "@/lib/time";
@@ -35,6 +37,20 @@ export function TaskCard({
   const isAssignedByOther = task.created_by !== task.assigned_to;
   const creatorDept = DEPARTMENT_MAP[task.creator_department];
 
+  const activityLabel =
+    task.status === "in_progress"
+      ? `Час активності: ${formatDuration(task.started_at || task.created_at)}`
+      : task.status === "done"
+        ? `Час активності: ${formatDuration(task.started_at || task.created_at, task.completed_at)}`
+        : `Очікує: ${formatDuration(task.created_at)}`;
+
+  const activityStyle =
+    task.status === "in_progress"
+      ? "bg-blue-50 text-blue-700 border-blue-100"
+      : task.status === "done"
+        ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+        : "bg-slate-50 text-slate-600 border-slate-100";
+
   return (
     <div
       draggable
@@ -48,7 +64,7 @@ export function TaskCard({
             : "border-slate-200"
       }`}
     >
-      {/* Top row: priority + time */}
+      {/* Top row: priority + created time */}
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-1.5 flex-wrap">
           {task.priority === "urgent" && (
@@ -64,11 +80,11 @@ export function TaskCard({
           )}
         </div>
         <span
-          className="inline-flex items-center gap-1 text-[11px] text-slate-400 shrink-0"
+          className="inline-flex items-center gap-1 text-[11px] text-slate-500 shrink-0"
           title="Час створення задачі"
         >
-          <Clock className="w-3 h-3" />
-          {formatTimeShort(task.created_at)}
+          <Clock className="w-3 h-3 text-slate-400" />
+          Створено: {formatTimeShort(task.created_at)}
         </span>
       </div>
 
@@ -84,24 +100,11 @@ export function TaskCard({
 
       {/* People metadata */}
       <div className="mt-2.5 pt-2.5 border-t border-slate-100 space-y-1 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-slate-600 truncate">
-            <UserCheck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-            <span className="font-medium text-slate-800 truncate">
-              {task.assignee_name}
-            </span>
+        <div className="flex items-center gap-1.5 text-slate-600 truncate">
+          <UserCheck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+          <span className="font-medium text-slate-800 truncate">
+            {task.assignee_name}
           </span>
-
-          {task.status === "in_progress" && task.started_at && (
-            <span className="text-[11px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded shrink-0">
-              В роботі {formatDuration(task.started_at)}
-            </span>
-          )}
-          {task.status === "done" && task.completed_at && (
-            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded shrink-0">
-              ✓ {formatTimeShort(task.completed_at)}
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
@@ -115,12 +118,14 @@ export function TaskCard({
             >
               {task.creator_name}
             </span>
-            {isAssignedByOther && creatorDept ? ` (${creatorDept.shortName})` : ""}
+            {isAssignedByOther && creatorDept
+              ? ` (${creatorDept.shortName})`
+              : ""}
           </span>
         </div>
       </div>
 
-      {/* Quick action buttons (mobile-friendly tap targets) */}
+      {/* Quick action buttons */}
       <div
         className="mt-3 flex items-center gap-1.5"
         onClick={(e) => e.stopPropagation()}
@@ -181,6 +186,47 @@ export function TaskCard({
           <Send className="w-3.5 h-3.5" />
           <span>Передати</span>
         </button>
+      </div>
+
+      {/* Bottom time-tracking footer: timestamps of moves + active duration */}
+      <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
+        {(task.started_at || task.completed_at) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+            <ArrowRightLeft className="w-3 h-3 text-slate-400 shrink-0" />
+            {task.started_at && (
+              <span>
+                В роботу:{" "}
+                <span className="font-medium text-slate-700">
+                  {formatTimeShort(task.started_at)}
+                </span>
+              </span>
+            )}
+            {task.completed_at && (
+              <span>
+                Готово:{" "}
+                <span className="font-medium text-emerald-700">
+                  {formatTimeShort(task.completed_at)}
+                </span>
+              </span>
+            )}
+          </div>
+        )}
+
+        <div
+          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium ${activityStyle}`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Timer className="w-3.5 h-3.5 shrink-0" />
+            {activityLabel}
+          </span>
+          <span className="text-[10px] opacity-75">
+            {task.status === "in_progress"
+              ? "у роботі"
+              : task.status === "done"
+                ? "завершено"
+                : "в черзі"}
+          </span>
+        </div>
       </div>
     </div>
   );
