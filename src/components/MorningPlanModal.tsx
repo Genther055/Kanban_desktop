@@ -32,8 +32,8 @@ export function MorningPlanModal({
   }, []);
 
   const voice = useVoiceRecognition({
-    continuous: true,
-    onSegment: handleVoiceSegment,
+    keepAlive: true,
+    onCommit: handleVoiceSegment,
   });
 
   function updateItem(index: number, value: string) {

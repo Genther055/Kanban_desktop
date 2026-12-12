@@ -91,8 +91,8 @@ export function TaskModal({
   }, []);
 
   const voice = useVoiceRecognition({
-    continuous: false,
-    onSegment: handleVoiceSegment,
+    keepAlive: true,
+    onCommit: handleVoiceSegment,
   });
 
   const autoStartedRef = useRef(false);
@@ -134,8 +134,20 @@ export function TaskModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const finalTitle =
+      voice.listening && voiceTarget === "title" && voice.interimText.trim()
+        ? [title.trim(), voice.interimText.trim()].filter(Boolean).join(" ")
+        : title.trim();
+    const finalDesc =
+      voice.listening &&
+      voiceTarget === "description" &&
+      voice.interimText.trim()
+        ? [description.trim(), voice.interimText.trim()]
+            .filter(Boolean)
+            .join(" ")
+        : description.trim();
     if (voice.listening) voice.stop();
-    if (!title.trim()) {
+    if (!finalTitle) {
       setError("Введіть або продиктуйте назву задачі");
       return;
     }
@@ -155,8 +167,8 @@ export function TaskModal({
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          description,
+          title: finalTitle,
+          description: finalDesc,
           department,
           assigned_to: assignedTo,
           priority,

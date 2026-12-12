@@ -89,8 +89,8 @@ export function KanbanApp() {
   }, []);
 
   const quickVoice = useVoiceRecognition({
-    continuous: false,
-    onSegment: handleQuickVoiceSegment,
+    keepAlive: true,
+    onCommit: handleQuickVoiceSegment,
   });
 
   // Register Service Worker for PWA & Push
@@ -182,8 +182,12 @@ export function KanbanApp() {
   // Effortless inline quick-add submit
   async function handleQuickAdd(e: React.FormEvent) {
     e.preventDefault();
+    const combined = [quickTitle.trim(), quickVoice.interimText.trim()]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
     if (quickVoice.listening) quickVoice.stop();
-    const title = quickTitle.trim();
+    const title = combined;
     if (!title || !user) return;
     setQuickSaving(true);
     try {
@@ -510,11 +514,17 @@ export function KanbanApp() {
         >
           <input
             type="text"
-            value={quickTitle}
+            value={
+              quickVoice.listening && quickVoice.interimText
+                ? quickTitle
+                  ? `${quickTitle} ${quickVoice.interimText}`
+                  : quickVoice.interimText
+                : quickTitle
+            }
             onChange={(e) => setQuickTitle(e.target.value)}
             placeholder={
               quickVoice.listening
-                ? quickVoice.interimText || "Слухаю... Говоріть задачу"
+                ? "Слухаю... Говоріть задачу, потім натисніть стоп"
                 : "Швидко додати задачу собі..."
             }
             className="flex-1 bg-transparent px-3 py-2 text-sm sm:text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
@@ -537,7 +547,10 @@ export function KanbanApp() {
           </button>
           <button
             type="submit"
-            disabled={quickSaving || !quickTitle.trim()}
+            disabled={
+              quickSaving ||
+              (!quickTitle.trim() && !quickVoice.interimText.trim())
+            }
             title="Додати у «Виконати»"
             className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-1 transition disabled:opacity-35 shrink-0"
           >

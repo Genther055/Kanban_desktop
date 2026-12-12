@@ -2,14 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+  confidence?: number;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
 interface SpeechRecognitionEventLike {
   resultIndex: number;
   results: {
     length: number;
-    [index: number]: {
-      isFinal: boolean;
-      0: { transcript: string };
-    };
+    [index: number]: SpeechRecognitionResultLike;
   };
 }
 
@@ -21,6 +29,7 @@ interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
   onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -40,6 +49,11 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+function isIosDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
 /**
  * Розбиває продиктований українською текст на окремі задачі для ранкового списку.
  */
@@ -47,7 +61,6 @@ export function splitVoiceToTasks(rawText: string): string[] {
   const cleaned = rawText.trim();
   if (!cleaned) return [];
 
-  // Замінюємо усні розділювачі на перенос рядка
   const normalized = cleaned
     .replace(/\r?\n+/g, "\n")
     .replace(/[;•]+/g, "\n")
@@ -65,7 +78,7 @@ export function splitVoiceToTasks(rawText: string): string[] {
       "\n"
     );
 
-  const lines = normalized
+  return normalized
     .split("\n")
     .map((line) =>
       line
@@ -76,36 +89,40 @@ export function splitVoiceToTasks(rawText: string): string[] {
     )
     .filter((line) => line.length >= 2)
     .map((line) => line.charAt(0).toUpperCase() + line.slice(1));
-
-  return lines;
 }
 
 export interface UseVoiceOptions {
-  continuous?: boolean;
-  onSegment?: (finalText: string) => void;
-  onFullTranscript?: (fullText: string) => void;
+  /** Якщо true — запис автоматично перезапускається після пауз, поки користувач сам не натисне «Стоп» */
+  keepAlive?: boolean;
+  /** Викликається, коли зафіксовано завершений фрагмент (ніколи не губить interim при зупинці!) */
+  onCommit?: (committedText: string) => void;
 }
 
 export function useVoiceRecognition(options: UseVoiceOptions = {}) {
-  const { continuous = true, onSegment, onFullTranscript } = options;
+  const { keepAlive = true, onCommit } = options;
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const finalPartsRef = useRef<string[]>([]);
-  const onSegmentRef = useRef(onSegment);
-  const onFullRef = useRef(onFullTranscript);
+  const wantListeningRef = useRef(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Зберігаємо весь текст поточної сесії розпізнавання, щоб iOS Safari не ковтав слова
+  const sessionCommittedLenRef = useRef(0);
+  const sessionLatestTextRef = useRef("");
+  const onCommitRef = useRef(onCommit);
 
   useEffect(() => {
-    onSegmentRef.current = onSegment;
-    onFullRef.current = onFullTranscript;
-  }, [onSegment, onFullTranscript]);
+    onCommitRef.current = onCommit;
+  }, [onCommit]);
 
   useEffect(() => {
     setSupported(Boolean(getSpeechRecognitionCtor()));
     return () => {
+      wantListeningRef.current = false;
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
       try {
         recognitionRef.current?.abort();
       } catch {
@@ -114,74 +131,104 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
     };
   }, []);
 
-  const stop = useCallback(() => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore
+  const flushSessionRemainder = useCallback(() => {
+    const full = sessionLatestTextRef.current.trim();
+    const already = sessionCommittedLenRef.current;
+    if (full.length > already) {
+      const remainder = full.slice(already).trim();
+      if (remainder) {
+        onCommitRef.current?.(remainder);
+      }
+      sessionCommittedLenRef.current = full.length;
     }
-    setListening(false);
-    setInterimText("");
+    sessionLatestTextRef.current = "";
+    sessionCommittedLenRef.current = 0;
   }, []);
 
-  const start = useCallback(() => {
+  const launchSession = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       setError(
-        "Голосовий ввід не підтримується в цьому браузері. Спробуйте Chrome (Android) або Safari (iPhone)."
+        "Голосовий ввід не підтримується в цьому браузері. Спробуйте Safari (iPhone) або Chrome (Android)."
       );
+      wantListeningRef.current = false;
+      setListening(false);
       return;
     }
 
-    setError(null);
-    setInterimText("");
-    finalPartsRef.current = [];
-
-    try {
-      recognitionRef.current?.abort();
-    } catch {
-      // ignore
-    }
+    sessionCommittedLenRef.current = 0;
+    sessionLatestTextRef.current = "";
 
     const rec = new Ctor();
     rec.lang = "uk-UA";
-    rec.continuous = continuous;
+    // На iOS Safari continuous=false + наш авто-рестарт працює значно стабільніше й не ковтає слова!
+    rec.continuous = !isIosDevice();
     rec.interimResults = true;
+    rec.maxAlternatives = 1;
 
     rec.onresult = (event) => {
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      let finalJoined = "";
+      let interimJoined = "";
+
+      for (let i = 0; i < event.results.length; i++) {
         const res = event.results[i];
-        const text = res[0]?.transcript?.trim() || "";
-        if (!text) continue;
+        const piece = res[0]?.transcript?.trim() || "";
+        if (!piece) continue;
         if (res.isFinal) {
-          finalPartsRef.current.push(text);
-          onSegmentRef.current?.(text);
+          finalJoined += (finalJoined ? " " : "") + piece;
         } else {
-          interim += (interim ? " " : "") + text;
+          interimJoined += (interimJoined ? " " : "") + piece;
         }
       }
-      setInterimText(interim);
-      const combined = [...finalPartsRef.current, interim]
-        .filter(Boolean)
-        .join(". ");
-      onFullRef.current?.(combined);
+
+      const fullNow = [finalJoined, interimJoined].filter(Boolean).join(" ").trim();
+      sessionLatestTextRef.current = fullNow;
+
+      // Якщо з'явилась нова фіналізована частина — одразу віддаємо її
+      if (finalJoined.length > sessionCommittedLenRef.current) {
+        const delta = finalJoined.slice(sessionCommittedLenRef.current).trim();
+        if (delta) {
+          onCommitRef.current?.(delta);
+        }
+        sessionCommittedLenRef.current = finalJoined.length;
+      }
+
+      // Показуємо користувачу поточний незафіксований хвіст у реальному часі
+      const preview = fullNow.slice(sessionCommittedLenRef.current).trim();
+      setInterimText(preview);
     };
 
     rec.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
         setError("Дозвольте доступ до мікрофона в налаштуваннях браузера.");
+        wantListeningRef.current = false;
+        setListening(false);
+      } else if (e.error === "audio-capture") {
+        setError("Мікрофон недоступний або зайнятий іншим додатком.");
+        wantListeningRef.current = false;
+        setListening(false);
       } else if (e.error === "no-speech") {
-        setError("Голос не розпізнано — спробуйте ще раз.");
+        // Тиша — не зупиняємо, якщо користувач ще тримає запис увімкненим
       } else if (e.error !== "aborted") {
         setError(`Помилка мікрофона: ${e.error}`);
       }
-      setListening(false);
     };
 
     rec.onend = () => {
-      setListening(false);
+      // КРИТИЧНО ДЛЯ iPHONE: ніколи не губимо слова, які залишились в interim!
+      flushSessionRemainder();
       setInterimText("");
+
+      if (wantListeningRef.current && keepAlive) {
+        restartTimerRef.current = setTimeout(() => {
+          if (wantListeningRef.current) {
+            launchSession();
+          }
+        }, 120);
+      } else {
+        wantListeningRef.current = false;
+        setListening(false);
+      }
     };
 
     recognitionRef.current = rec;
@@ -189,10 +236,43 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
       rec.start();
       setListening(true);
     } catch {
-      setError("Не вдалося запустити мікрофон.");
-      setListening(false);
+      // Якщо браузер ще завершує попередню сесію — спробуємо через 250мс
+      if (wantListeningRef.current) {
+        restartTimerRef.current = setTimeout(() => {
+          if (wantListeningRef.current) launchSession();
+        }, 250);
+      }
     }
-  }, [continuous]);
+  }, [flushSessionRemainder, keepAlive]);
+
+  const stop = useCallback(() => {
+    wantListeningRef.current = false;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    // Про всяк випадок дозбираємо залишок, якщо onend не встиг
+    flushSessionRemainder();
+    setListening(false);
+    setInterimText("");
+  }, [flushSessionRemainder]);
+
+  const start = useCallback(() => {
+    setError(null);
+    setInterimText("");
+    wantListeningRef.current = true;
+    try {
+      recognitionRef.current?.abort();
+    } catch {
+      // ignore
+    }
+    launchSession();
+  }, [launchSession]);
 
   const toggle = useCallback(() => {
     if (listening) {
