@@ -43,6 +43,12 @@ export async function PATCH(request: Request) {
       updates.telegram_chat_id = body.telegram_chat_id.trim() || null;
     }
     if (typeof body.new_password === "string" && body.new_password.trim()) {
+      if (user.role !== "admin") {
+        return NextResponse.json(
+          { error: "Змінювати код входу може лише адміністратор" },
+          { status: 403 }
+        );
+      }
       const pw = body.new_password.trim();
       if (pw.length < 3) {
         return NextResponse.json(
