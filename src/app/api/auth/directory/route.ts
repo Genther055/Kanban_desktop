@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { DirectoryUser } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const all = await db.listUsers();
@@ -13,9 +15,15 @@ export async function GET() {
         department: u.department,
         secondary_department: u.secondary_department ?? null,
       }));
-    return NextResponse.json({ users: directory });
+    return NextResponse.json(
+      { users: directory },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("GET /api/auth/directory error:", err);
-    return NextResponse.json({ users: [] }, { status: 500 });
+    return NextResponse.json(
+      { users: [] },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
   }
 }

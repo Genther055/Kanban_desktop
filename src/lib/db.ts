@@ -270,12 +270,15 @@ function enrichTasks(
 let supabaseSeedChecked = false;
 async function ensureSupabaseSeeded(): Promise<void> {
   if (supabaseSeedChecked || !isSupabaseConfigured()) return;
-  supabaseSeedChecked = true;
   const supabase = getSupabase();
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from("users")
     .select("id", { count: "exact", head: true });
-  if (count === 0) {
+  if (error) {
+    console.error("Supabase users count error:", error.message);
+    return;
+  }
+  if ((count ?? 0) === 0) {
     const rows = SEED_EMPLOYEES.map((emp) => ({
       username: emp.username,
       password_hash: hashSeedPassword(emp.pin_code),
@@ -286,8 +289,15 @@ async function ensureSupabaseSeeded(): Promise<void> {
       role: emp.role,
       is_active: true,
     }));
-    await supabase.from("users").insert(rows);
+    const { error: insertError } = await supabase
+      .from("users")
+      .upsert(rows, { onConflict: "username", ignoreDuplicates: true });
+    if (insertError) {
+      console.error("Supabase seed insert error:", insertError.message);
+      return;
+    }
   }
+  supabaseSeedChecked = true;
 }
 
 export const db = {
