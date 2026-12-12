@@ -717,6 +717,7 @@ export function KanbanApp() {
         <ActivityLogModal
           currentUser={user}
           onClose={() => setShowActivityLog(false)}
+          onRestored={() => fetchData(false)}
         />
       )}
     </div>

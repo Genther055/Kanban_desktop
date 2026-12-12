@@ -9,6 +9,8 @@ import {
   ArrowRightLeft,
   Pencil,
   RefreshCw,
+  RotateCcw,
+  Check,
 } from "lucide-react";
 import {
   ActivityAction,
@@ -22,6 +24,7 @@ import { formatFullDateTime } from "@/lib/time";
 interface ActivityLogModalProps {
   currentUser: SafeUser;
   onClose: () => void;
+  onRestored: () => void;
 }
 
 const ACTION_META: Record<
@@ -62,10 +65,13 @@ const ACTION_META: Record<
 export function ActivityLogModal({
   currentUser,
   onClose,
+  onRestored,
 }: ActivityLogModalProps) {
   const [logs, setLogs] = useState<ActivityLogRecord[]>([]);
   const [tableMissing, setTableMissing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [restoredIds, setRestoredIds] = useState<Record<string, boolean>>({});
   const [actionFilter, setActionFilter] = useState<"all" | ActivityAction>(
     "all"
   );
@@ -89,6 +95,24 @@ export function ActivityLogModal({
   useEffect(() => {
     loadLogs();
   }, []);
+
+  async function handleRestore(logId: string) {
+    setRestoringId(logId);
+    try {
+      const res = await fetch("/api/activity/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ logId }),
+      });
+      if (res.ok) {
+        setRestoredIds((prev) => ({ ...prev, [logId]: true }));
+        onRestored();
+        loadLogs();
+      }
+    } finally {
+      setRestoringId(null);
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -291,6 +315,29 @@ export function ActivityLogModal({
                       </span>
                       {item.details ? ` — ${item.details}` : ""}
                     </div>
+
+                    {item.action === "deleted" && (
+                      <div className="mt-2">
+                        {restoredIds[item.id] ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                            <Check className="w-3.5 h-3.5" />
+                            Відновлено у «Виконати»
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={restoringId === item.id}
+                            onClick={() => handleRestore(item.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-slate-700 text-xs font-semibold transition disabled:opacity-60"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            {restoringId === item.id
+                              ? "Відновлення..."
+                              : "Відновити"}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

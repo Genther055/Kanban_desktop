@@ -802,4 +802,18 @@ export const db = {
     );
     return { logs: logs.slice(0, limit) };
   },
+
+  async getActivityLogById(id: string): Promise<ActivityLogRecord | null> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("activity_logs")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) return null;
+      return (data as ActivityLogRecord) ?? null;
+    }
+    const store = readLocalStore();
+    return (store.activity_logs ?? []).find((l) => l.id === id) ?? null;
+  },
 };
