@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Bell, LogOut, CheckCircle2, Eye } from "lucide-react";
+import { X, Bell, LogOut, CheckCircle2, Eye, LifeBuoy } from "lucide-react";
 import { DEPARTMENT_MAP, SafeUser } from "@/lib/types";
 
 interface ProfileModalProps {
@@ -11,6 +11,7 @@ interface ProfileModalProps {
   largeMode: boolean;
   onToggleLargeMode: (enabled: boolean) => void;
   onClose: () => void;
+  onOpenSupport: () => void;
   onUpdated?: (user: SafeUser) => void;
   onLogout: () => void;
 }
@@ -32,6 +33,7 @@ export function ProfileModal({
   largeMode,
   onToggleLargeMode,
   onClose,
+  onOpenSupport,
   onLogout,
 }: ProfileModalProps) {
   const [pushStatus, setPushStatus] = useState<string | null>(null);
@@ -209,6 +211,30 @@ export function ProfileModal({
               </div>
             )}
           </div>
+
+          {/* Tech Support shortcut */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenSupport();
+            }}
+            className="w-full p-3.5 rounded-2xl bg-white/80 hover:bg-white border border-zinc-200/80 flex items-center justify-between gap-3 text-left transition"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-zinc-900 text-white flex items-center justify-center shrink-0">
+                <LifeBuoy className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-zinc-900">
+                  Технічна підтримка
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  Повідомити про проблему або ідею голосом чи текстом
+                </div>
+              </div>
+            </div>
+          </button>
 
           <div className="pt-2 border-t border-zinc-200/70">
             <button

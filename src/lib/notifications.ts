@@ -99,6 +99,57 @@ export async function notifyTaskAssigned(
   return { inApp: true, pushSent, telegramSent };
 }
 
+export async function notifyAdminsSupportTicket(params: {
+  senderId: string;
+  senderName: string;
+  senderDepartment: DepartmentId;
+  message: string;
+}): Promise<void> {
+  const allUsers = await db.listUsers();
+  const admins = allUsers.filter(
+    (u) => u.is_active && u.role === "admin" && u.id !== params.senderId
+  );
+  const deptName =
+    DEPARTMENT_MAP[params.senderDepartment]?.name ?? params.senderDepartment;
+  const title = `🛠 Техпідтримка: ${params.senderName} (${deptName})`;
+  const body =
+    params.message.length > 140
+      ? `${params.message.slice(0, 140)}...`
+      : params.message;
+
+  const vapidReady = ensureVapid();
+
+  await Promise.all(
+    admins.map(async (admin) => {
+      await db.createNotification({
+        user_id: admin.id,
+        task_id: null,
+        title,
+        body,
+      });
+
+      if (vapidReady) {
+        const subs = await db.getPushSubscriptionsForUser(admin.id);
+        await Promise.all(
+          subs.map(async (sub) => {
+            try {
+              await webpush.sendNotification(
+                {
+                  endpoint: sub.endpoint,
+                  keys: { p256dh: sub.p256dh, auth: sub.auth },
+                },
+                JSON.stringify({ title, body, url: "/" })
+              );
+            } catch {
+              // ignore
+            }
+          })
+        );
+      }
+    })
+  );
+}
+
 export async function sendTestNotification(userId: string): Promise<{
   pushSent: number;
   subscriptionsFound: number;

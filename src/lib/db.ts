@@ -8,6 +8,8 @@ import {
   DepartmentId,
   NotificationRecord,
   PushSubscriptionRecord,
+  SupportTicketRecord,
+  SupportTicketStatus,
   TaskPriority,
   TaskRecord,
   TaskStatus,
@@ -74,6 +76,7 @@ interface LocalStoreData {
   notifications: NotificationRecord[];
   push_subscriptions: PushSubscriptionRecord[];
   activity_logs?: ActivityLogRecord[];
+  support_tickets?: SupportTicketRecord[];
 }
 
 function getSupabaseUrl(): string | undefined {
@@ -865,5 +868,106 @@ export const db = {
     }
     const store = readLocalStore();
     return (store.activity_logs ?? []).find((l) => l.id === id) ?? null;
+  },
+
+  // ==================== SUPPORT TICKETS ====================
+
+  async listSupportTickets(filters?: {
+    userId?: string;
+  }): Promise<{ tickets: SupportTicketRecord[]; tableMissing?: boolean }> {
+    if (isSupabaseConfigured()) {
+      let query = getSupabase()
+        .from("support_tickets")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (filters?.userId) {
+        query = query.eq("user_id", filters.userId);
+      }
+      const { data, error } = await query;
+      if (error) {
+        console.error("support_tickets select error:", error.message);
+        return { tickets: [], tableMissing: true };
+      }
+      return { tickets: (data ?? []) as SupportTicketRecord[] };
+    }
+    const store = readLocalStore();
+    let tickets = [...(store.support_tickets ?? [])];
+    if (filters?.userId) {
+      tickets = tickets.filter((t) => t.user_id === filters.userId);
+    }
+    tickets.sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    return { tickets };
+  },
+
+  async createSupportTicket(input: {
+    user_id: string;
+    user_name: string;
+    department: DepartmentId;
+    message: string;
+  }): Promise<SupportTicketRecord> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("support_tickets")
+        .insert({
+          user_id: input.user_id,
+          user_name: input.user_name,
+          department: input.department,
+          message: input.message.trim(),
+          status: "open",
+          created_at: now,
+        })
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      return data as SupportTicketRecord;
+    }
+    const store = readLocalStore();
+    if (!store.support_tickets) store.support_tickets = [];
+    const rec: SupportTicketRecord = {
+      id: crypto.randomUUID(),
+      user_id: input.user_id,
+      user_name: input.user_name,
+      department: input.department,
+      message: input.message.trim(),
+      status: "open",
+      created_at: now,
+      resolved_at: null,
+    };
+    store.support_tickets.unshift(rec);
+    writeLocalStore(store);
+    return rec;
+  },
+
+  async updateSupportTicketStatus(
+    id: string,
+    status: SupportTicketStatus
+  ): Promise<SupportTicketRecord | null> {
+    const resolvedAt = status === "resolved" ? new Date().toISOString() : null;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("support_tickets")
+        .update({ status, resolved_at: resolvedAt })
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as SupportTicketRecord) ?? null;
+    }
+    const store = readLocalStore();
+    if (!store.support_tickets) return null;
+    const idx = store.support_tickets.findIndex((t) => t.id === id);
+    if (idx === -1) return null;
+    store.support_tickets[idx] = {
+      ...store.support_tickets[idx],
+      status,
+      resolved_at: resolvedAt,
+    };
+    writeLocalStore(store);
+    return store.support_tickets[idx];
   },
 };

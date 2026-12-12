@@ -223,6 +223,19 @@ export interface ActivityLogRecord {
   created_at: string;
 }
 
+export type SupportTicketStatus = "open" | "resolved";
+
+export interface SupportTicketRecord {
+  id: string;
+  user_id: string;
+  user_name: string;
+  department: DepartmentId;
+  message: string;
+  status: SupportTicketStatus;
+  created_at: string;
+  resolved_at: string | null;
+}
+
 export function isValidDepartment(val: string): val is DepartmentId {
   return val in DEPARTMENT_MAP;
 }

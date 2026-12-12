@@ -18,6 +18,7 @@ import {
   Loader2,
   CheckCircle2,
   Users,
+  LifeBuoy,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -48,6 +49,7 @@ import { InstallAppBanner } from "./InstallAppBanner";
 import { AnalyticsModal } from "./AnalyticsModal";
 import { PushPromptBanner } from "./PushPromptBanner";
 import { isUserOnline, TeamPresenceModal } from "./TeamPresenceModal";
+import { SupportModal } from "./SupportModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -95,6 +97,7 @@ export function KanbanApp() {
   const [showActivityLog, setShowActivityLog] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showTeamPresence, setShowTeamPresence] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -564,6 +567,15 @@ export function KanbanApp() {
 
             <button
               type="button"
+              onClick={() => setShowSupport(true)}
+              className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
+              title="Технічна підтримка"
+            >
+              <LifeBuoy className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowProfileModal(true)}
               className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Профіль"
@@ -964,6 +976,7 @@ export function KanbanApp() {
           largeMode={largeMode}
           onToggleLargeMode={handleToggleLargeMode}
           onClose={() => setShowProfileModal(false)}
+          onOpenSupport={() => setShowSupport(true)}
           onUpdated={(u) => setUser(u)}
           onLogout={handleLogout}
         />
@@ -996,6 +1009,15 @@ export function KanbanApp() {
           tasks={tasks}
           currentUserId={user.id}
           onClose={() => setShowTeamPresence(false)}
+        />
+      )}
+
+      {showSupport && (
+        <SupportModal
+          currentUser={user}
+          aiVoiceEnabled={aiVoiceEnabled}
+          onClose={() => setShowSupport(false)}
+          onSubmitted={(msg) => showToast(msg)}
         />
       )}
 
