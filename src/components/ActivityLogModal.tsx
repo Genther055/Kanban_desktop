@@ -136,6 +136,11 @@ export function ActivityLogModal({
     [logs]
   );
 
+  const editedCount = useMemo(
+    () => logs.filter((l) => l.action === "edited").length,
+    [logs]
+  );
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-zinc-950/30 backdrop-blur-md p-0 sm:p-4">
       <div className="w-full sm:max-w-2xl glass-modal rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden">
@@ -193,6 +198,18 @@ export function ActivityLogModal({
             >
               <Trash2 className="w-3.5 h-3.5" />
               Видалені ({deletedCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActionFilter("edited")}
+              className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                actionFilter === "edited"
+                  ? "bg-amber-600 text-white"
+                  : "bg-amber-50 border border-amber-200 text-amber-800"
+              }`}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Змінені ({editedCount})
             </button>
             <button
               type="button"

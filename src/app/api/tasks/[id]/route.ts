@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db, UpdateTaskInput } from "@/lib/db";
 import { notifyTaskAssigned } from "@/lib/notifications";
-import { isValidDepartment, isValidStatus, TaskStatus } from "@/lib/types";
+import {
+  DEPARTMENT_MAP,
+  isValidDepartment,
+  isValidStatus,
+  TaskStatus,
+} from "@/lib/types";
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "Виконати",
@@ -121,12 +126,45 @@ export async function PATCH(
         actor_name: current.full_name,
         details: `${STATUS_LABELS[existing.status]} → ${STATUS_LABELS[updates.status]}${claimedNote}`,
       });
-    } else if (
-      updates.title ||
-      updates.assigned_to ||
-      updates.department ||
-      updates.priority
+    }
+
+    // Точний журнал змін «Було → Стало» для назви, коментаря, виконавця, відділу, терміновості
+    const changeParts: string[] = [];
+    if (updates.title !== undefined && updates.title !== existing.title) {
+      changeParts.push(`Назва: «${existing.title}» → «${updates.title}»`);
+    }
+    if (
+      updates.description !== undefined &&
+      updates.description !== existing.description
     ) {
+      changeParts.push(
+        `Коментар: «${existing.description || "порожньо"}» → «${updates.description || "порожньо"}»`
+      );
+    }
+    if (assigneeChanged) {
+      const prevUser = await db.getUserById(existing.assigned_to);
+      changeParts.push(
+        `Виконавець: ${prevUser?.full_name ?? "Невідомо"} → ${updated.assignee_name}`
+      );
+    }
+    if (
+      updates.department !== undefined &&
+      updates.department !== existing.department
+    ) {
+      const oldDept = DEPARTMENT_MAP[existing.department]?.name ?? existing.department;
+      const newDept = DEPARTMENT_MAP[updates.department]?.name ?? updates.department;
+      changeParts.push(`Відділ: ${oldDept} → ${newDept}`);
+    }
+    if (
+      updates.priority !== undefined &&
+      updates.priority !== existing.priority
+    ) {
+      const oldPrio = existing.priority === "urgent" ? "Термінова" : "Звичайна";
+      const newPrio = updates.priority === "urgent" ? "Термінова" : "Звичайна";
+      changeParts.push(`Пріоритет: ${oldPrio} → ${newPrio}`);
+    }
+
+    if (changeParts.length > 0) {
       await db.createActivityLog({
         action: "edited",
         task_id: updated.id,
@@ -134,7 +172,7 @@ export async function PATCH(
         department: updated.department,
         actor_id: current.id,
         actor_name: current.full_name,
-        details: `Виконавець: ${updated.assignee_name}`,
+        details: changeParts.join(" · "),
       });
     }
 
