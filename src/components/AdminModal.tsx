@@ -49,7 +49,6 @@ export function AdminModal({
 
   // Add / Edit single user form
   const [fullName, setFullName] = useState("");
-  const [position, setPosition] = useState("");
   const [password, setPassword] = useState(randomPin3());
   const [department, setDepartment] = useState<DepartmentId>("production");
   const [secondaryDept, setSecondaryDept] = useState<string>("");
@@ -89,7 +88,6 @@ export function AdminModal({
   function startEdit(u: SafeUser) {
     setEditingUser(u);
     setFullName(u.full_name);
-    setPosition(u.position || "");
     setPassword(u.pin_code || "");
     setDepartment(u.department);
     setSecondaryDept(u.secondary_department || "");
@@ -102,7 +100,6 @@ export function AdminModal({
   function resetForm() {
     setEditingUser(null);
     setFullName("");
-    setPosition("");
     setPassword(randomPin3());
     setDepartment("production");
     setSecondaryDept("");
@@ -142,7 +139,6 @@ export function AdminModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             full_name: fullName,
-            position,
             department,
             secondary_department: secondaryDept || null,
             role,
@@ -165,7 +161,6 @@ export function AdminModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             full_name: fullName,
-            position,
             password,
             department,
             secondary_department: secondaryDept || null,
@@ -281,7 +276,10 @@ export function AdminModal({
       if (res.ok) {
         setMessage({
           type: "ok",
-          text: `Оновлено посад: ${data.updatedCount}, додано нових працівників: ${data.addedCount}!`,
+          text:
+            data.addedCount > 0
+              ? `Додано нових працівників: ${data.addedCount} (Склад + Валерія Воронюк)!`
+              : "Усі працівники вже є в системі!",
         });
         onUsersChanged();
       } else {
@@ -469,7 +467,7 @@ export function AdminModal({
                     onClick={handleSyncStaff}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition disabled:opacity-50"
                   >
-                    Оновити посади + Склад
+                    Додати Склад + Валерію
                   </button>
                   <button
                     type="button"
@@ -544,11 +542,6 @@ export function AdminModal({
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                          {u.position && (
-                            <span className="text-[11px] font-medium text-slate-600">
-                              {u.position} ·
-                            </span>
-                          )}
                           {dept && (
                             <span
                               className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${dept.badgeBg} ${dept.badgeText}`}
@@ -624,21 +617,6 @@ export function AdminModal({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Посада
-                  </label>
-                  <input
-                    type="text"
-                    value={position}
-                    onChange={(e) => setPosition(e.target.value)}
-                    placeholder="Наприклад: Дизайнер, Друкар, Комірник"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Пароль (3 цифри) *

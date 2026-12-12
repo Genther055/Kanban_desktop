@@ -157,16 +157,11 @@ export function TeamPresenceModal({
                         </span>
                       )}
                     </div>
-                    {user.position && (
-                      <div className="text-[11px] font-medium text-zinc-600 truncate">
-                        {user.position}
-                      </div>
-                    )}
                     <div
-                      className={`text-[11px] ${
+                      className={`text-xs ${
                         presence.online
                           ? "text-emerald-700 font-medium"
-                          : "text-zinc-400"
+                          : "text-zinc-500"
                       }`}
                     >
                       {presence.label}

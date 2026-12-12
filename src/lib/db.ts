@@ -370,7 +370,6 @@ export const db = {
           password_hash: input.password_hash,
           pin_code: input.pin_code ?? null,
           full_name: input.full_name.trim(),
-          position: input.position?.trim() || null,
           department: input.department,
           secondary_department: input.secondary_department ?? null,
           role: input.role,

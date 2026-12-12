@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { SEED_EMPLOYEES } from "@/lib/seed-employees";
 
 /**
- * Оновлює посади для всіх існуючих працівників і додає нових (Склад + Валерія Воронюк),
+ * Додає відсутніх працівників (відділ «Склад» + Валерія Воронюк),
  * НЕ змінюючи паролі/коди та не видаляючи жодних задач!
  */
 export async function POST() {
@@ -19,23 +19,15 @@ export async function POST() {
       existingUsers.map((u) => [u.username.toLowerCase(), u])
     );
 
-    let updatedCount = 0;
     let addedCount = 0;
 
     for (const emp of SEED_EMPLOYEES) {
-      const existing = byUsername.get(emp.username.toLowerCase());
-      if (existing) {
-        if (existing.position !== emp.position) {
-          await db.updateUser(existing.id, { position: emp.position });
-          updatedCount++;
-        }
-      } else {
+      if (!byUsername.has(emp.username.toLowerCase())) {
         await db.createUser({
           username: emp.username,
           password_hash: hashPassword(emp.pin_code),
           pin_code: emp.pin_code,
           full_name: emp.full_name,
-          position: emp.position,
           department: emp.department,
           secondary_department: emp.secondary_department ?? null,
           role: emp.role,
@@ -44,10 +36,10 @@ export async function POST() {
       }
     }
 
-    return NextResponse.json({ updatedCount, addedCount });
+    return NextResponse.json({ addedCount });
   } catch (err: unknown) {
     const msg =
-      err instanceof Error ? err.message : "Помилка оновлення посад";
+      err instanceof Error ? err.message : "Помилка додавання працівників";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
