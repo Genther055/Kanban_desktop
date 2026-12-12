@@ -134,7 +134,7 @@ export function TaskCard({
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold transition"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            В роботу
+            {isMine ? "В роботу" : "Взяти в роботу"}
           </button>
         )}
 

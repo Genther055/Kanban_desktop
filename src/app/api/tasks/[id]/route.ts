@@ -62,6 +62,16 @@ export async function PATCH(
           updates.started_at = now;
         }
         updates.completed_at = null;
+        // Якщо інший працівник відділу бере вільну/чужу задачу в роботу —
+        // автоматично стає її виконавцем
+        if (
+          existing.status === "todo" &&
+          current.role !== "admin" &&
+          !updates.assigned_to &&
+          existing.assigned_to !== current.id
+        ) {
+          updates.assigned_to = current.id;
+        }
       } else if (body.status === "done") {
         if (!existing.started_at) {
           updates.started_at = now;

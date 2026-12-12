@@ -159,9 +159,22 @@ export function KanbanApp() {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
+        const autoClaim =
+          user &&
+          user.role !== "admin" &&
+          t.status === "todo" &&
+          newStatus === "in_progress" &&
+          t.assigned_to !== user.id;
         return {
           ...t,
           status: newStatus,
+          ...(autoClaim
+            ? {
+                assigned_to: user.id,
+                assignee_name: user.full_name,
+                assignee_department: user.department,
+              }
+            : {}),
           started_at:
             newStatus === "in_progress" || newStatus === "done"
               ? t.started_at || now
