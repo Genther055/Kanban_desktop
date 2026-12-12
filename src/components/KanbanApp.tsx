@@ -408,7 +408,7 @@ export function KanbanApp() {
               className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
-              Колезі / Детально
+              Створити задачу
             </button>
 
             <button
@@ -730,7 +730,7 @@ export function KanbanApp() {
         </div>
       </main>
 
-      {/* Mobile Floating Glass Action Button (for assigning to a colleague / details) */}
+      {/* Mobile Floating Glass Action Button */}
       <div className="lg:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2">
         <button
           type="button"
@@ -738,7 +738,7 @@ export function KanbanApp() {
           className="inline-flex items-center gap-2 px-4 py-3.5 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-[0.97] text-white font-medium text-sm shadow-xl shadow-zinc-900/25 transition"
         >
           <Plus className="w-4 h-4" />
-          Дати задачу колезі
+          Створити задачу
         </button>
       </div>
 
