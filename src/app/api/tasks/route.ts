@@ -16,7 +16,17 @@ export async function GET(request: Request) {
     const department =
       deptParam && isValidDepartment(deptParam) ? deptParam : undefined;
 
-    const tasks = await db.listTasks({ department });
+    const allTasks = await db.listTasks({ department });
+    if (current.role === "admin") {
+      return NextResponse.json({ tasks: allTasks });
+    }
+
+    const allowedDepts = new Set<string>([current.department]);
+    if (current.secondary_department) {
+      allowedDepts.add(current.secondary_department);
+    }
+
+    const tasks = allTasks.filter((t) => allowedDepts.has(t.department));
     return NextResponse.json({ tasks });
   } catch (err) {
     console.error("GET /api/tasks error:", err);

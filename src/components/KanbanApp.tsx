@@ -83,9 +83,17 @@ export function KanbanApp() {
         setTelegramBotUsername(data.telegramBotUsername || null);
         if (data.user) {
           setUser(data.user);
+          const allowed = new Set<DepartmentId>([data.user.department]);
+          if (data.user.secondary_department) {
+            allowed.add(data.user.secondary_department);
+          }
           const params = new URLSearchParams(window.location.search);
           const deptParam = params.get("dept");
-          if (deptParam && isValidDepartment(deptParam)) {
+          if (
+            deptParam &&
+            isValidDepartment(deptParam) &&
+            (data.user.role === "admin" || allowed.has(deptParam))
+          ) {
             setSelectedDept(deptParam);
           } else {
             setSelectedDept(data.user.department);
@@ -226,17 +234,26 @@ export function KanbanApp() {
     }
   }
 
+  // Departments visible to current user (admin sees all; employee sees own + secondary)
+  const visibleDepartments = useMemo(() => {
+    if (!user) return DEPARTMENTS;
+    if (user.role === "admin") return DEPARTMENTS;
+    return DEPARTMENTS.filter(
+      (d) => d.id === user.department || d.id === user.secondary_department
+    );
+  }, [user]);
+
   // Active task count per department (todo + in_progress)
   const deptCounts = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const d of DEPARTMENTS) map[d.id] = 0;
+    for (const d of visibleDepartments) map[d.id] = 0;
     for (const t of tasks) {
       if (t.status !== "done") {
         map[t.department] = (map[t.department] || 0) + 1;
       }
     }
     return map;
-  }, [tasks]);
+  }, [tasks, visibleDepartments]);
 
   // Filtered tasks for current department
   const visibleTasks = useMemo(() => {
@@ -372,7 +389,7 @@ export function KanbanApp() {
         {/* Horizontal Department Switcher */}
         <div className="border-t border-slate-100 bg-white">
           <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {DEPARTMENTS.map((dept) => {
+            {visibleDepartments.map((dept) => {
               const active = selectedDept === dept.id;
               const count = deptCounts[dept.id] || 0;
               const isMyDept = user.department === dept.id;
