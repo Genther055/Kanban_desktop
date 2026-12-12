@@ -71,17 +71,19 @@ interface LocalStoreData {
   push_subscriptions: PushSubscriptionRecord[];
 }
 
+function getSupabaseUrl(): string | undefined {
+  return process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+}
+
 function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
-  );
+  return Boolean(getSupabaseUrl() && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
 let cachedSupabase: SupabaseClient | null = null;
 function getSupabase(): SupabaseClient {
   if (!cachedSupabase) {
     cachedSupabase = createClient(
-      process.env.SUPABASE_URL!,
+      getSupabaseUrl()!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
       {
         auth: {
