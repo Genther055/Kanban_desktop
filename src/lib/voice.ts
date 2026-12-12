@@ -54,8 +54,32 @@ function isIosDevice(): boolean {
   return /iphone|ipad|ipod/i.test(navigator.userAgent);
 }
 
+const GREETING_AND_FILLER_PREFIXES = [
+  /^(?:доброго\s+ранку|добрий\s+ранок|добрий\s+день|добрий\s+вечір|привіт|всім\s+привіт|вітаю|алло)[,!.\s]*/i,
+  /^(?:ну|отже|значить|короче|дивись|слухай|так)[,!.\s]+/i,
+  /^(?:для\s+початку|спочатку|на\s+сьогодні|сьогодні|зранку|зараз)\s+(?:мені\s+)?(?:потрібно|треба|хочу|буду|маю|планую|необхідно)[,:\s]*/i,
+  /^(?:мені\s+)?(?:потрібно|треба|хочу|буду|маю|планую|необхідно)\s+(?:сьогодні\s+)?(?:зробити\s+таке|наступне)?[,:\s]*/i,
+  /^(?:план\s+на\s+день|мої\s+задачі|задачі\s+на\s+сьогодні)[:,\s]*/i,
+];
+
+const IGNORE_ONLY_PHRASES =
+  /^(?:доброго\s+ранку|добрий\s+ранок|добрий\s+день|привіт|всім\s+привіт|вітаю|дякую|спасибі|все|це\s+все|на\s+цьому\s+все|поки\s+що\s+все|ось\s+так|яксь\s+так)[.!,\s]*$/i;
+
+function stripSpokenFluff(text: string): string {
+  let s = text.trim();
+  let prev = "";
+  while (s !== prev) {
+    prev = s;
+    for (const re of GREETING_AND_FILLER_PREFIXES) {
+      s = s.replace(re, "").trim();
+    }
+  }
+  return s;
+}
+
 /**
- * Розбиває продиктований українською текст на окремі задачі для ранкового списку.
+ * Розбиває продиктований українською текст на окремі чисті дії-задачі,
+ * автоматично прибираючи привітання («Доброго ранку»), вступи («для початку потрібно») та слова-паразити.
  */
 export function splitVoiceToTasks(rawText: string): string[] {
   const cleaned = rawText.trim();
@@ -81,13 +105,15 @@ export function splitVoiceToTasks(rawText: string): string[] {
   return normalized
     .split("\n")
     .map((line) =>
-      line
-        .replace(/^[\s,.\-–—:;•\d)]+/, "")
-        .replace(/^(?:і|та|а)\s+/i, "")
-        .replace(/[\s,;:]+$/, "")
-        .trim()
+      stripSpokenFluff(
+        line
+          .replace(/^[\s,.\-–—:;•\d)]+/, "")
+          .replace(/^(?:і|та|а)\s+/i, "")
+          .replace(/[\s,;:]+$/, "")
+          .trim()
+      )
     )
-    .filter((line) => line.length >= 2)
+    .filter((line) => line.length >= 3 && !IGNORE_ONLY_PHRASES.test(line))
     .map((line) => line.charAt(0).toUpperCase() + line.slice(1));
 }
 

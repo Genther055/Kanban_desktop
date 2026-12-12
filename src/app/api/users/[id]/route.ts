@@ -20,6 +20,9 @@ export async function PATCH(
     if (typeof body.full_name === "string" && body.full_name.trim()) {
       updates.full_name = body.full_name.trim();
     }
+    if (typeof body.position === "string") {
+      updates.position = body.position.trim() || null;
+    }
     if (typeof body.department === "string" && isValidDepartment(body.department)) {
       updates.department = body.department;
     }

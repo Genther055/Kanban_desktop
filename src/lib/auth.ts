@@ -77,6 +77,7 @@ export function toSafeUser(user: UserRecord, includePin = false): SafeUser {
     id: user.id,
     username: user.username,
     full_name: user.full_name,
+    position: user.position ?? null,
     department: user.department,
     secondary_department: user.secondary_department ?? null,
     role: user.role,

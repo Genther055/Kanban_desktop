@@ -5,7 +5,8 @@ export type DepartmentId =
   | "technologist"
   | "production"
   | "roll-label"
-  | "accounting";
+  | "accounting"
+  | "warehouse";
 
 export interface Department {
   id: DepartmentId;
@@ -73,6 +74,14 @@ export const DEPARTMENTS: Department[] = [
     badgeBg: "bg-slate-200",
     badgeText: "text-slate-800",
   },
+  {
+    id: "warehouse",
+    name: "Склад",
+    shortName: "Склад",
+    color: "#ea580c",
+    badgeBg: "bg-orange-100",
+    badgeText: "text-orange-800",
+  },
 ];
 
 export const DEPARTMENT_MAP: Record<DepartmentId, Department> = DEPARTMENTS.reduce(
@@ -125,6 +134,7 @@ export interface UserRecord {
   password_hash: string;
   pin_code: string | null;
   full_name: string;
+  position?: string | null;
   department: DepartmentId;
   secondary_department: DepartmentId | null;
   role: UserRole;
@@ -138,6 +148,7 @@ export interface SafeUser {
   id: string;
   username: string;
   full_name: string;
+  position?: string | null;
   department: DepartmentId;
   secondary_department: DepartmentId | null;
   role: UserRole;

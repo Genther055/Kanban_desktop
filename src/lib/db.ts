@@ -28,6 +28,7 @@ export interface CreateUserInput {
   password_hash: string;
   pin_code?: string | null;
   full_name: string;
+  position?: string | null;
   department: DepartmentId;
   secondary_department?: DepartmentId | null;
   role: UserRole;
@@ -36,6 +37,7 @@ export interface CreateUserInput {
 
 export interface UpdateUserInput {
   full_name?: string;
+  position?: string | null;
   department?: DepartmentId;
   secondary_department?: DepartmentId | null;
   role?: UserRole;
@@ -113,6 +115,7 @@ function createSeedData(): LocalStoreData {
     password_hash: hashSeedPassword(emp.pin_code),
     pin_code: emp.pin_code,
     full_name: emp.full_name,
+    position: emp.position,
     department: emp.department,
     secondary_department: emp.secondary_department ?? null,
     role: emp.role,
@@ -288,6 +291,7 @@ async function ensureSupabaseSeeded(): Promise<void> {
       password_hash: hashSeedPassword(emp.pin_code),
       pin_code: emp.pin_code,
       full_name: emp.full_name,
+      position: emp.position,
       department: emp.department,
       secondary_department: emp.secondary_department ?? null,
       role: emp.role,
@@ -366,6 +370,7 @@ export const db = {
           password_hash: input.password_hash,
           pin_code: input.pin_code ?? null,
           full_name: input.full_name.trim(),
+          position: input.position?.trim() || null,
           department: input.department,
           secondary_department: input.secondary_department ?? null,
           role: input.role,
@@ -387,6 +392,7 @@ export const db = {
       password_hash: input.password_hash,
       pin_code: input.pin_code ?? null,
       full_name: input.full_name.trim(),
+      position: input.position?.trim() || null,
       department: input.department,
       secondary_department: input.secondary_department ?? null,
       role: input.role,

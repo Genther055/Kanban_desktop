@@ -3,6 +3,7 @@ import { DepartmentId, UserRole } from "./types";
 export interface SeedEmployee {
   username: string;
   full_name: string;
+  position: string;
   department: DepartmentId;
   secondary_department?: DepartmentId | null;
   role: UserRole;
@@ -10,14 +11,15 @@ export interface SeedEmployee {
 }
 
 /**
- * Список 39 працівників із файлу «Список працівників.pdf»
- * (зелені рядки — прибиральниця, комірники, зав. складу — виключені).
- * Паролі за замовчуванням — 3 цифри (адмін може змінити будь-який в адмін-панелі).
+ * Повний список працівників із посадами (43 працівники + Адміністратор).
+ * Включено відділ «Склад» (завідувач складу + 2 комірники) та Валерію Воронюк.
+ * Прибиральниця (Коваль Луїза) не додана в систему.
  */
 export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "admin",
     full_name: "Адміністратор",
+    position: "Керівник",
     department: "managers",
     secondary_department: null,
     role: "admin",
@@ -26,6 +28,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "babii",
     full_name: "Бабій Владислав",
+    position: "Дизайнер",
     department: "design",
     secondary_department: "roll-label",
     role: "employee",
@@ -34,6 +37,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "boichuk",
     full_name: "Бойчук Ганна Андріївна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "102",
@@ -41,6 +45,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "balzan",
     full_name: "Бальзан М.В.",
+    position: "Бухгалтер",
     department: "accounting",
     role: "employee",
     pin_code: "103",
@@ -48,6 +53,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "bondar",
     full_name: "Бондар Ольга Іванівна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "104",
@@ -55,6 +61,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "bondarenko",
     full_name: "Бондаренко Оксана Олександрівна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "105",
@@ -62,6 +69,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "burdyha",
     full_name: "Бурдига Тарас Сергійович",
+    position: "Друкар",
     department: "production",
     role: "employee",
     pin_code: "106",
@@ -69,6 +77,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "havryliuk",
     full_name: "Гаврилюк Ірина Борисівна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "107",
@@ -76,6 +85,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "horobets",
     full_name: "Горобець Олександр Ігорович",
+    position: "Водій",
     department: "logistics",
     role: "employee",
     pin_code: "108",
@@ -83,6 +93,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "horobchuk",
     full_name: "Горобчук Геннадій Вікторович",
+    position: "Друкар",
     department: "production",
     role: "employee",
     pin_code: "109",
@@ -90,6 +101,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "donchyk",
     full_name: "Дончик Марина Петрівна",
+    position: "Юрист",
     department: "managers",
     role: "employee",
     pin_code: "110",
@@ -97,6 +109,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "drobovych",
     full_name: "Дробович Н.І.",
+    position: "Бухгалтер",
     department: "accounting",
     role: "employee",
     pin_code: "111",
@@ -104,6 +117,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "zabiiaka",
     full_name: "Забіяка Світлана Василівна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "112",
@@ -111,6 +125,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "zubko",
     full_name: "Зубко Галина Миколаївна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "113",
@@ -118,6 +133,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "ivaniuk",
     full_name: "Іванюк Вадим Олександрович",
+    position: "Технолог",
     department: "technologist",
     secondary_department: "roll-label",
     role: "employee",
@@ -126,6 +142,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "kyrylenko",
     full_name: "Кириленко О.В.",
+    position: "Друкар",
     department: "production",
     role: "employee",
     pin_code: "115",
@@ -133,6 +150,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "kolesnichenko_y",
     full_name: "Колесніченко Євгеній Сергійович",
+    position: "Виробництво",
     department: "production",
     role: "employee",
     pin_code: "116",
@@ -140,6 +158,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "kolesnichenko_d",
     full_name: "Колесніченко Денис Сергійович",
+    position: "Дизайнер",
     department: "design",
     role: "employee",
     pin_code: "117",
@@ -147,6 +166,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "kosteniuk",
     full_name: "Костенюк Наталія Анатоліївна",
+    position: "Технолог",
     department: "technologist",
     role: "employee",
     pin_code: "118",
@@ -154,6 +174,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "markovych",
     full_name: "Маркович Олександр Михайлович",
+    position: "Різальник",
     department: "production",
     role: "employee",
     pin_code: "119",
@@ -161,6 +182,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "moldakhovskyi",
     full_name: "Молдаховский Олександр Виталійович",
+    position: "Друкар",
     department: "production",
     role: "employee",
     pin_code: "120",
@@ -168,6 +190,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "netrebych",
     full_name: "Нетребич Людмила Анатоліївна",
+    position: "Менеджер",
     department: "managers",
     role: "employee",
     pin_code: "121",
@@ -175,6 +198,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "odazhyi",
     full_name: "Одажий Інна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "122",
@@ -182,6 +206,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "olefirenko",
     full_name: "Олефіренко Катерина Петрівна",
+    position: "Менеджер",
     department: "managers",
     role: "employee",
     pin_code: "123",
@@ -189,6 +214,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "ostrovskyi",
     full_name: "Островський Микола Віталійович",
+    position: "Водій",
     department: "logistics",
     role: "employee",
     pin_code: "124",
@@ -196,6 +222,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "perehonchuk",
     full_name: "Перегончук Роман О.",
+    position: "Виробництво",
     department: "production",
     secondary_department: "roll-label",
     role: "employee",
@@ -204,6 +231,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "petryk",
     full_name: "Петрик М.А.",
+    position: "Бухгалтер",
     department: "accounting",
     role: "employee",
     pin_code: "126",
@@ -211,6 +239,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "pylypenko",
     full_name: "Пилипенко Ярослава",
+    position: "Менеджер",
     department: "managers",
     secondary_department: "roll-label",
     role: "employee",
@@ -219,6 +248,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "plekanchuk",
     full_name: "Плеканчук Дарина Олександровна",
+    position: "Дизайнер",
     department: "design",
     role: "employee",
     pin_code: "128",
@@ -226,6 +256,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "postoiuk_t",
     full_name: "Постоюк Тетяна Олександрівна",
+    position: "Менеджер",
     department: "managers",
     role: "employee",
     pin_code: "129",
@@ -233,6 +264,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "ratushniak",
     full_name: "Ратушняк Олександра Сергіївна",
+    position: "Менеджер",
     department: "managers",
     secondary_department: "logistics",
     role: "employee",
@@ -241,6 +273,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "savchenko",
     full_name: "Савченко Антоніна Владимирівна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "131",
@@ -248,6 +281,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "soloviova",
     full_name: "Соловйова Тамара Анатоліївна",
+    position: "Менеджер",
     department: "managers",
     role: "employee",
     pin_code: "132",
@@ -255,6 +289,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "spytsia",
     full_name: "Спиця Наталія Володимирівна",
+    position: "Дизайнер",
     department: "design",
     role: "employee",
     pin_code: "133",
@@ -262,6 +297,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "stasenko",
     full_name: "Стасенко Ірина Леонідівна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "134",
@@ -269,6 +305,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "tadlia",
     full_name: "Тадля Ольга Миколаївна",
+    position: "Палітурниця",
     department: "production",
     role: "employee",
     pin_code: "135",
@@ -276,6 +313,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "tymchyshyn",
     full_name: "Тимчишин Артур",
+    position: "Технолог",
     department: "technologist",
     role: "employee",
     pin_code: "136",
@@ -283,6 +321,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "fareniuk",
     full_name: "Фаренюк Альона Анатоліївна",
+    position: "Дизайнер",
     department: "design",
     role: "employee",
     pin_code: "137",
@@ -290,6 +329,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "chernov",
     full_name: "Чернов В.О.",
+    position: "Друкар",
     department: "production",
     role: "employee",
     pin_code: "138",
@@ -297,8 +337,43 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   {
     username: "shyndyruk",
     full_name: "Шиндирук В.Д.",
+    position: "Оператор",
     department: "roll-label",
     role: "employee",
     pin_code: "139",
+  },
+  // === СКЛАД ===
+  {
+    username: "moroz",
+    full_name: "Мороз Віталій Іванович",
+    position: "Завідувач складу",
+    department: "warehouse",
+    role: "employee",
+    pin_code: "140",
+  },
+  {
+    username: "kozachenko",
+    full_name: "Козаченко Юрій В.",
+    position: "Комірник",
+    department: "warehouse",
+    role: "employee",
+    pin_code: "141",
+  },
+  {
+    username: "postoiuk_s",
+    full_name: "Постоюк Сергій Анатолійович",
+    position: "Комірник",
+    department: "warehouse",
+    role: "employee",
+    pin_code: "142",
+  },
+  // === ДИСТАНЦІЙНИЙ МЕНЕДЖЕР ===
+  {
+    username: "voroniuk",
+    full_name: "Воронюк Валерія",
+    position: "Менеджер (дистанційно)",
+    department: "managers",
+    role: "employee",
+    pin_code: "143",
   },
 ];

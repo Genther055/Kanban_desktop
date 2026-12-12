@@ -98,6 +98,8 @@ export async function POST(request: Request) {
 
     // Створення одного працівника
     const fullName = String(body?.full_name ?? "").trim();
+    const position =
+      typeof body?.position === "string" ? body.position.trim() || null : null;
     const username =
       String(body?.username ?? "").trim() || makeSlugUsername(fullName);
     const password = String(body?.password ?? "").trim();
@@ -131,6 +133,7 @@ export async function POST(request: Request) {
       password_hash: hashPassword(password),
       pin_code: password,
       full_name: fullName,
+      position,
       department,
       secondary_department: secondaryDepartment,
       role,

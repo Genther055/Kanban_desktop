@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   pin_code TEXT,
   full_name TEXT NOT NULL,
+  position TEXT,
   department TEXT NOT NULL,
   secondary_department TEXT,
   role TEXT NOT NULL DEFAULT 'employee' CHECK (role IN ('admin', 'employee')),
