@@ -12,6 +12,7 @@ import {
   Shield,
   Dices,
   Copy,
+  Sparkles,
 } from "lucide-react";
 import {
   DEPARTMENT_MAP,
@@ -53,6 +54,7 @@ export function AdminModal({
   const [role, setRole] = useState<UserRole>("employee");
   const [telegramChatId, setTelegramChatId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [message, setMessage] = useState<{
     type: "ok" | "err";
     text: string;
@@ -262,6 +264,53 @@ export function AdminModal({
     onUsersChanged();
   }
 
+  async function handleSeedDemo() {
+    setDemoLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/admin/seed-demo", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        setMessage({
+          type: "ok",
+          text: `Додано ${data.createdCount} тестових задач по всіх 7 відділах + запис у журнал активності!`,
+        });
+        onUsersChanged();
+      } else {
+        setMessage({ type: "err", text: data.error || "Помилка" });
+      }
+    } finally {
+      setDemoLoading(false);
+    }
+  }
+
+  async function handleClearAllTasks() {
+    if (
+      !confirm(
+        "Очистити ВСІ задачі з усіх відділів? (Список працівників та їхні коди залишаться без змін.)"
+      )
+    ) {
+      return;
+    }
+    setDemoLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/admin/seed-demo", { method: "DELETE" });
+      const data = await res.json();
+      if (res.ok) {
+        setMessage({
+          type: "ok",
+          text: `Очищено задач: ${data.deletedCount}. Дошки готові до запуску!`,
+        });
+        onUsersChanged();
+      } else {
+        setMessage({ type: "err", text: data.error || "Помилка" });
+      }
+    } finally {
+      setDemoLoading(false);
+    }
+  }
+
   async function handleDelete(u: SafeUser) {
     if (!confirm(`Видалити акаунт ${u.full_name}?`)) return;
     await fetch(`/api/users/${u.id}`, { method: "DELETE" });
@@ -368,6 +417,33 @@ export function AdminModal({
 
           {tab === "list" && (
             <div className="space-y-3">
+              {/* Demo data helper bar */}
+              <div className="p-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs text-slate-600">
+                  Тестові дані по всіх 7 відділах:
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={demoLoading}
+                    onClick={handleSeedDemo}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {demoLoading ? "Завантаження..." : "Заповнити тестовими"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={demoLoading}
+                    onClick={handleClearAllTasks}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium transition disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Очистити задачі
+                  </button>
+                </div>
+              </div>
+
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
