@@ -219,45 +219,19 @@ export function ProfileModal({
             )}
           </div>
 
-          {/* Telegram + Password form */}
+          {/* Password form */}
           <form onSubmit={handleSaveProfile} className="space-y-4">
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
-                <Send className="w-4 h-4 text-sky-500" />
-                Telegram Chat ID (опціонально)
-              </label>
-              <input
-                type="text"
-                value={telegramChatId}
-                onChange={(e) => setTelegramChatId(e.target.value)}
-                placeholder="Наприклад: 512345678"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-              />
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Щоб дізнатися свій Chat ID, напишіть{" "}
-                <span className="font-mono">@userinfobot</span> у Telegram
-                {telegramBotUsername ? (
-                  <>
-                    {" "}
-                    та натисніть Start у боті{" "}
-                    <span className="font-mono">@{telegramBotUsername}</span>.
-                  </>
-                ) : (
-                  "."
-                )}
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
                 <KeyRound className="w-4 h-4 text-slate-500" />
-                Змінити пароль
+                Змінити 3-значний код входу
               </label>
               <input
                 type="password"
+                inputMode="numeric"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Новий пароль (залиште порожнім, якщо не змінюєте)"
+                placeholder="Новий код (залиште порожнім, якщо не змінюєте)"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
             </div>

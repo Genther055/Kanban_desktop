@@ -45,6 +45,7 @@ import { NotificationsDrawer } from "./NotificationsDrawer";
 import { ActivityLogModal } from "./ActivityLogModal";
 import { InstallAppBanner } from "./InstallAppBanner";
 import { AnalyticsModal } from "./AnalyticsModal";
+import { PushPromptBanner } from "./PushPromptBanner";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -571,6 +572,12 @@ export function KanbanApp() {
 
       {/* Install as Mobile App Banner (Android 1-tap / iOS guide) */}
       <InstallAppBanner />
+
+      {/* 1-tap Push Notifications Prompt Banner */}
+      <PushPromptBanner
+        vapidPublicKey={vapidPublicKey}
+        onEnabled={(msg) => showToast(msg)}
+      />
 
       {/* Effortless Inline Quick-Add + Compact Filter Row */}
       <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">
