@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, Sun, Plus, Trash2 } from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { X, Sun, Plus, Trash2, Mic, MicOff } from "lucide-react";
 import { DEPARTMENT_MAP, SafeUser } from "@/lib/types";
+import { splitVoiceToTasks, useVoiceRecognition } from "@/lib/voice";
 
 interface MorningPlanModalProps {
   currentUser: SafeUser;
@@ -21,6 +22,20 @@ export function MorningPlanModal({
 
   const dept = DEPARTMENT_MAP[currentUser.department];
 
+  const handleVoiceSegment = useCallback((segment: string) => {
+    const parsed = splitVoiceToTasks(segment);
+    if (parsed.length === 0) return;
+    setItems((prev) => {
+      const nonEmpty = prev.filter((v) => v.trim().length > 0);
+      return [...nonEmpty, ...parsed];
+    });
+  }, []);
+
+  const voice = useVoiceRecognition({
+    continuous: true,
+    onSegment: handleVoiceSegment,
+  });
+
   function updateItem(index: number, value: string) {
     setItems((prev) => prev.map((v, i) => (i === index ? value : v)));
   }
@@ -30,14 +45,18 @@ export function MorningPlanModal({
   }
 
   function removeRow(index: number) {
-    setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
+    setItems((prev) =>
+      prev.length > 1 ? prev.filter((_, i) => i !== index) : prev
+    );
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (voice.listening) voice.stop();
+
     const cleaned = items.map((t) => t.trim()).filter(Boolean);
     if (cleaned.length === 0) {
-      setError("Впишіть хоча б одну задачу на сьогодні");
+      setError("Впишіть або продиктуйте хоча б одну задачу на сьогодні");
       return;
     }
 
@@ -83,23 +102,67 @@ export function MorningPlanModal({
                 Ранковий список задач
               </h2>
               <p className="text-xs text-slate-500">
-                Відділ: <span className="font-medium text-slate-700">{dept.name}</span> → колонка «Виконати»
+                Відділ:{" "}
+                <span className="font-medium text-slate-700">{dept.name}</span>{" "}
+                → колонка «Виконати»
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              voice.stop();
+              onClose();
+            }}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/70"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-3 overflow-y-auto flex-1">
-          <p className="text-xs text-slate-500">
-            Впишіть свої задачі на день. Час створення та ваше ім&apos;я запишуться автоматично.
-          </p>
+        <form
+          onSubmit={handleSubmit}
+          className="p-5 space-y-3 overflow-y-auto flex-1"
+        >
+          {/* Voice dictation block */}
+          <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+            <button
+              type="button"
+              onClick={voice.toggle}
+              className={`w-full py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition ${
+                voice.listening
+                  ? "bg-rose-600 hover:bg-rose-700 text-white animate-pulse"
+                  : "bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
+              }`}
+            >
+              {voice.listening ? (
+                <>
+                  <MicOff className="w-4 h-4" />
+                  Зупинити запис (слухаю...)
+                </>
+              ) : (
+                <>
+                  <Mic className="w-4 h-4" />
+                  Продиктувати список голосом
+                </>
+              )}
+            </button>
+
+            {voice.interimText && (
+              <div className="text-xs text-blue-900 bg-white/90 px-3 py-2 rounded-lg border border-blue-100 italic">
+                «{voice.interimText}...»
+              </div>
+            )}
+
+            {voice.error ? (
+              <div className="text-xs text-rose-600">{voice.error}</div>
+            ) : (
+              <p className="text-[11px] text-slate-500 text-center">
+                Диктуйте через паузу або слова «потім», «далі», «також» — кожна
+                задача стане окремим рядком.
+              </p>
+            )}
+          </div>
 
           <div className="space-y-2.5">
             {items.map((value, idx) => (
@@ -112,7 +175,6 @@ export function MorningPlanModal({
                   value={value}
                   onChange={(e) => updateItem(idx, e.target.value)}
                   placeholder={`Задача #${idx + 1}`}
-                  autoFocus={idx === 0}
                   className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
                 {items.length > 1 && (
@@ -146,7 +208,10 @@ export function MorningPlanModal({
           <div className="flex items-center justify-end gap-2 pt-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                voice.stop();
+                onClose();
+              }}
               className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium"
             >
               Скасувати

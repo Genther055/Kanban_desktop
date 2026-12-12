@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { X, Trash2, Flame, Clock, Send } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { X, Trash2, Flame, Clock, Send, Mic, MicOff } from "lucide-react";
 import {
   DEPARTMENTS,
   DepartmentId,
@@ -11,6 +11,7 @@ import {
   TaskWithUsers,
 } from "@/lib/types";
 import { formatDuration, formatFullDateTime } from "@/lib/time";
+import { useVoiceRecognition } from "@/lib/voice";
 
 interface TaskModalProps {
   mode: "create" | "edit" | "handoff";
@@ -19,6 +20,7 @@ interface TaskModalProps {
   initialDepartment: DepartmentId;
   task?: TaskWithUsers | null;
   handoffSource?: TaskWithUsers | null;
+  autoStartVoice?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -30,6 +32,7 @@ export function TaskModal({
   initialDepartment,
   task,
   handoffSource,
+  autoStartVoice = false,
   onClose,
   onSaved,
 }: TaskModalProps) {
@@ -63,8 +66,56 @@ export function TaskModal({
   const [status, setStatus] = useState<TaskStatus>(
     mode === "edit" && task ? task.status : "todo"
   );
+  const [voiceTarget, setVoiceTarget] = useState<"title" | "description">(
+    "title"
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const voiceTargetRef = useRef(voiceTarget);
+  useEffect(() => {
+    voiceTargetRef.current = voiceTarget;
+  }, [voiceTarget]);
+
+  const handleVoiceSegment = useCallback((segment: string) => {
+    const clean = segment.trim();
+    if (!clean) return;
+    const formatted = clean.charAt(0).toUpperCase() + clean.slice(1);
+    if (voiceTargetRef.current === "title") {
+      setTitle((prev) => (prev.trim() ? `${prev.trim()} ${clean}` : formatted));
+    } else {
+      setDescription((prev) =>
+        prev.trim() ? `${prev.trim()} ${clean}` : formatted
+      );
+    }
+  }, []);
+
+  const voice = useVoiceRecognition({
+    continuous: false,
+    onSegment: handleVoiceSegment,
+  });
+
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (autoStartVoice && !autoStartedRef.current) {
+      autoStartedRef.current = true;
+      setVoiceTarget("title");
+      const timer = setTimeout(() => {
+        voice.start();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [autoStartVoice, voice]);
+
+  function toggleVoiceFor(target: "title" | "description") {
+    if (voice.listening && voiceTarget === target) {
+      voice.stop();
+      return;
+    }
+    setVoiceTarget(target);
+    voiceTargetRef.current = target;
+    voice.start();
+  }
 
   const usersByDept = useMemo(() => {
     return DEPARTMENTS.map((dept) => ({
@@ -83,8 +134,9 @@ export function TaskModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (voice.listening) voice.stop();
     if (!title.trim()) {
-      setError("Введіть назву задачі");
+      setError("Введіть або продиктуйте назву задачі");
       return;
     }
     if (!assignedTo) {
@@ -169,7 +221,10 @@ export function TaskModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              voice.stop();
+              onClose();
+            }}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           >
             <X className="w-5 h-5" />
@@ -182,24 +237,78 @@ export function TaskModal({
           className="p-5 space-y-4 overflow-y-auto flex-1"
         >
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Що потрібно зробити *
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-slate-700">
+                Що потрібно зробити *
+              </label>
+              <button
+                type="button"
+                onClick={() => toggleVoiceFor("title")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                  voice.listening && voiceTarget === "title"
+                    ? "bg-rose-600 text-white animate-pulse"
+                    : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                }`}
+              >
+                {voice.listening && voiceTarget === "title" ? (
+                  <>
+                    <MicOff className="w-3.5 h-3.5" />
+                    Стоп
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-3.5 h-3.5" />
+                    Голосом
+                  </>
+                )}
+              </button>
+            </div>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Наприклад: Підготувати макет для замовлення #415"
+              placeholder="Напишіть або натисніть «Голосом»..."
               required
-              autoFocus
+              autoFocus={!autoStartVoice}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            {voice.listening && voiceTarget === "title" && (
+              <div className="mt-1.5 text-xs text-rose-600 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
+                {voice.interimText
+                  ? `«${voice.interimText}...»`
+                  : "Говоріть назву задачі..."}
+              </div>
+            )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Коментар / деталі
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-slate-700">
+                Коментар / деталі
+              </label>
+              <button
+                type="button"
+                onClick={() => toggleVoiceFor("description")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                  voice.listening && voiceTarget === "description"
+                    ? "bg-rose-600 text-white animate-pulse"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {voice.listening && voiceTarget === "description" ? (
+                  <>
+                    <MicOff className="w-3.5 h-3.5" />
+                    Стоп
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-3.5 h-3.5" />
+                    Диктувати
+                  </>
+                )}
+              </button>
+            </div>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -207,7 +316,20 @@ export function TaskModal({
               placeholder="Розміри, тираж, номер замовлення або примітка..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            {voice.listening && voiceTarget === "description" && (
+              <div className="mt-1 text-xs text-rose-600">
+                {voice.interimText
+                  ? `«${voice.interimText}...»`
+                  : "Говоріть коментар..."}
+              </div>
+            )}
           </div>
+
+          {voice.error && (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              {voice.error}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -266,7 +388,9 @@ export function TaskModal({
               }`}
             >
               <Flame className="w-4 h-4" />
-              {priority === "urgent" ? "Термінова задача" : "Позначити терміновою"}
+              {priority === "urgent"
+                ? "Термінова задача"
+                : "Позначити терміновою"}
             </button>
 
             {mode === "edit" && (
@@ -286,7 +410,8 @@ export function TaskModal({
             <div className="flex items-center gap-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
               <Send className="w-4 h-4 shrink-0 text-blue-600" />
               <span>
-                Обраному працівнику автоматично прийде сповіщення на телефон про нову задачу.
+                Обраному працівнику автоматично прийде сповіщення на телефон про
+                нову задачу.
               </span>
             </div>
           )}
@@ -320,7 +445,8 @@ export function TaskModal({
                   {formatFullDateTime(task.completed_at)}{" "}
                   {task.started_at && (
                     <span className="text-emerald-700 font-medium">
-                      (у роботі: {formatDuration(task.started_at, task.completed_at)})
+                      (у роботі:{" "}
+                      {formatDuration(task.started_at, task.completed_at)})
                     </span>
                   )}
                 </div>
@@ -353,7 +479,10 @@ export function TaskModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => {
+                  voice.stop();
+                  onClose();
+                }}
                 className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50"
               >
                 Скасувати

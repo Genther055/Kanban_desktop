@@ -10,6 +10,7 @@ import {
   RefreshCw,
   LayoutGrid,
   User as UserIcon,
+  Mic,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -59,6 +60,7 @@ export function KanbanApp() {
     mode: "create" | "edit" | "handoff";
     task?: TaskWithUsers | null;
     handoffSource?: TaskWithUsers | null;
+    autoStartVoice?: boolean;
   } | null>(null);
   const [showMorningModal, setShowMorningModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -343,6 +345,18 @@ export function KanbanApp() {
 
             <button
               type="button"
+              onClick={() =>
+                setTaskModal({ mode: "create", autoStartVoice: true })
+              }
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-semibold transition"
+              title="Надиктувати нову задачу голосом"
+            >
+              <Mic className="w-4 h-4" />
+              Голосом
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTaskModal({ mode: "create" })}
               className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-xs"
             >
@@ -604,15 +618,25 @@ export function KanbanApp() {
         </div>
       </main>
 
-      {/* Mobile Floating Action Button */}
-      <button
-        type="button"
-        onClick={() => setTaskModal({ mode: "create" })}
-        className="lg:hidden fixed bottom-5 right-4 z-30 inline-flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm shadow-xl shadow-blue-600/30"
-      >
-        <Plus className="w-5 h-5" />
-        Нова задача
-      </button>
+      {/* Mobile Floating Action Buttons */}
+      <div className="lg:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setTaskModal({ mode: "create", autoStartVoice: true })}
+          title="Надиктувати нову задачу голосом"
+          className="w-13 h-13 rounded-2xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white flex items-center justify-center shadow-xl shadow-rose-600/30"
+        >
+          <Mic className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setTaskModal({ mode: "create" })}
+          className="inline-flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm shadow-xl shadow-blue-600/30"
+        >
+          <Plus className="w-5 h-5" />
+          Нова задача
+        </button>
+      </div>
 
       {/* Modals & Drawers */}
       {taskModal && (
@@ -623,6 +647,7 @@ export function KanbanApp() {
           initialDepartment={selectedDept}
           task={taskModal.task}
           handoffSource={taskModal.handoffSource}
+          autoStartVoice={taskModal.autoStartVoice}
           onClose={() => setTaskModal(null)}
           onSaved={() => fetchData(false)}
         />
