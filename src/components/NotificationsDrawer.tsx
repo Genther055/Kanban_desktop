@@ -21,8 +21,8 @@ export function NotificationsDrawer({
   const unread = notifications.filter((n) => !n.is_read).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[2px]">
-      <div className="w-full max-w-sm bg-white h-full shadow-2xl flex flex-col">
+    <div className="fixed inset-0 z-50 flex justify-end bg-zinc-950/30 backdrop-blur-md">
+      <div className="w-full max-w-sm glass-modal h-full flex flex-col">
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-200">
           <div className="flex items-center gap-2">
             <Bell className="w-5 h-5 text-blue-600" />

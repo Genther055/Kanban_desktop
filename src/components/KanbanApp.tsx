@@ -8,10 +8,12 @@ import {
   Shield,
   Search,
   RefreshCw,
-  LayoutGrid,
   User as UserIcon,
   Mic,
+  MicOff,
   History,
+  Send,
+  X,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -25,6 +27,7 @@ import {
   TaskWithUsers,
 } from "@/lib/types";
 import { isTodayIso } from "@/lib/time";
+import { useVoiceRecognition } from "@/lib/voice";
 import { LoginView } from "./LoginView";
 import { TaskCard } from "./TaskCard";
 import { TaskModal } from "./TaskModal";
@@ -55,7 +58,12 @@ export function KanbanApp() {
   const [onlyMine, setOnlyMine] = useState(false);
   const [dateFilter, setDateFilter] = useState<"all" | "today">("all");
   const [search, setSearch] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
   const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
+
+  // Effortless inline Quick Add
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickSaving, setQuickSaving] = useState(false);
 
   // Modals & Drawers
   const [taskModal, setTaskModal] = useState<{
@@ -69,6 +77,20 @@ export function KanbanApp() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showActivityLog, setShowActivityLog] = useState(false);
+
+  const handleQuickVoiceSegment = useCallback((segment: string) => {
+    const clean = segment.trim();
+    if (!clean) return;
+    const formatted = clean.charAt(0).toUpperCase() + clean.slice(1);
+    setQuickTitle((prev) =>
+      prev.trim() ? `${prev.trim()} ${clean}` : formatted
+    );
+  }, []);
+
+  const quickVoice = useVoiceRecognition({
+    continuous: false,
+    onSegment: handleQuickVoiceSegment,
+  });
 
   // Register Service Worker for PWA & Push
   useEffect(() => {
@@ -156,6 +178,34 @@ export function KanbanApp() {
     };
   }, [user, fetchData]);
 
+  // Effortless inline quick-add submit
+  async function handleQuickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (quickVoice.listening) quickVoice.stop();
+    const title = quickTitle.trim();
+    if (!title || !user) return;
+    setQuickSaving(true);
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          department: selectedDept,
+          assigned_to: user.id,
+          priority: "normal",
+        }),
+      });
+      if (res.ok) {
+        setQuickTitle("");
+        setMobileColumn("todo");
+        fetchData(false);
+      }
+    } finally {
+      setQuickSaving(false);
+    }
+  }
+
   // Move task status (optimistic update)
   async function handleMoveTask(taskId: string, newStatus: TaskStatus) {
     const now = new Date().toISOString();
@@ -194,9 +244,7 @@ export function KanbanApp() {
     });
     if (res.ok) {
       const data = await res.json();
-      setTasks((prev) =>
-        prev.map((t) => (t.id === taskId ? data.task : t))
-      );
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
     } else {
       fetchData(false);
     }
@@ -237,7 +285,9 @@ export function KanbanApp() {
         body: JSON.stringify({ id: n.id }),
       });
       setNotifications((prev) =>
-        prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item))
+        prev.map((item) =>
+          item.id === n.id ? { ...item, is_read: true } : item
+        )
       );
       setUnreadCount((c) => Math.max(0, c - 1));
     }
@@ -252,7 +302,7 @@ export function KanbanApp() {
     }
   }
 
-  // Departments visible to current user (admin sees all; employee sees own + secondary)
+  // Departments visible to current user
   const visibleDepartments = useMemo(() => {
     if (!user) return DEPARTMENTS;
     if (user.role === "admin") return DEPARTMENTS;
@@ -261,7 +311,6 @@ export function KanbanApp() {
     );
   }, [user]);
 
-  // Active task count per department (todo + in_progress)
   const deptCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const d of visibleDepartments) map[d.id] = 0;
@@ -273,7 +322,6 @@ export function KanbanApp() {
     return map;
   }, [tasks, visibleDepartments]);
 
-  // Filtered tasks for current department
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tasks.filter((t) => {
@@ -307,8 +355,8 @@ export function KanbanApp() {
 
   if (!authLoaded) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-sm text-slate-500 animate-pulse">
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="glass-surface px-5 py-3 rounded-2xl text-sm text-zinc-500">
           Завантаження...
         </div>
       </div>
@@ -330,74 +378,57 @@ export function KanbanApp() {
   const activeDeptInfo = DEPARTMENT_MAP[selectedDept];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100/80 pb-20 lg:pb-6">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-              <LayoutGrid className="w-4 h-4" />
+    <div className="min-h-screen flex flex-col pb-24 lg:pb-8">
+      {/* Sticky Frosted Glass Header */}
+      <header className="sticky top-0 z-30 glass-bar">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="font-semibold text-base text-zinc-900 tracking-tight truncate">
+              {activeDeptInfo?.name ?? "Канбан"}
             </div>
-            <div className="min-w-0">
-              <div className="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">
-                Канбан
-              </div>
-              <div className="text-[11px] text-slate-500 truncate hidden sm:block">
-                {user.full_name} · {DEPARTMENT_MAP[user.department].name}
-              </div>
+            <div className="text-[11px] text-zinc-500 truncate">
+              {user.full_name}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-1.5">
             <button
               type="button"
               onClick={() => setShowMorningModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs sm:text-sm font-semibold transition"
-              title="Швидко внести ранковий список задач"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-500/25 text-amber-900 text-xs font-medium transition"
+              title="Ранковий список задач"
             >
-              <Sun className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>План на день</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setTaskModal({ mode: "create", autoStartVoice: true })
-              }
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-semibold transition"
-              title="Надиктувати нову задачу голосом"
-            >
-              <Mic className="w-4 h-4" />
-              Голосом
+              <Sun className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>План</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTaskModal({ mode: "create" })}
-              className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-xs"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm"
             >
-              <Plus className="w-4 h-4" />
-              Нова задача
+              <Plus className="w-3.5 h-3.5" />
+              Колезі / Детально
             </button>
 
             <button
               type="button"
               onClick={() => setShowActivityLog(true)}
-              className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
-              title="Журнал активності (включно з видаленими)"
+              className="p-2 rounded-full text-zinc-600 hover:bg-white/70 transition"
+              title="Журнал активності"
             >
-              <History className="w-5 h-5" />
+              <History className="w-4 h-4" />
             </button>
 
             <button
               type="button"
               onClick={() => setShowNotifications(true)}
-              className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+              className="relative p-2 rounded-full text-zinc-600 hover:bg-white/70 transition"
               title="Сповіщення"
             >
-              <Bell className="w-5 h-5" />
+              <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
@@ -407,126 +438,191 @@ export function KanbanApp() {
               <button
                 type="button"
                 onClick={() => setShowAdminModal(true)}
-                className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
-                title="Адмін-панель (працівники)"
+                className="p-2 rounded-full text-zinc-700 hover:bg-white/70 transition"
+                title="Працівники та коди"
               >
-                <Shield className="w-5 h-5 text-blue-600" />
+                <Shield className="w-4 h-4" />
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setShowProfileModal(true)}
-              className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
-              title="Профіль та сповіщення"
+              className="p-2 rounded-full text-zinc-600 hover:bg-white/70 transition"
+              title="Профіль"
             >
-              <UserIcon className="w-5 h-5" />
+              <UserIcon className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Horizontal Department Switcher */}
-        <div className="border-t border-slate-100 bg-white">
-          <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {visibleDepartments.map((dept) => {
-              const active = selectedDept === dept.id;
-              const count = deptCounts[dept.id] || 0;
-              const isMyDept = user.department === dept.id;
-              return (
-                <button
-                  key={dept.id}
-                  type="button"
-                  onClick={() => setSelectedDept(dept.id)}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium transition border ${
-                    active
-                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: dept.color }}
-                  />
-                  <span>{dept.name}</span>
-                  {isMyDept && !active && (
-                    <span className="text-[10px] text-blue-600 font-semibold">
-                      •
-                    </span>
-                  )}
-                  {count > 0 && (
+        {/* Department Switcher (shown if user sees more than 1 department) */}
+        {visibleDepartments.length > 1 && (
+          <div className="border-t border-white/50">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {visibleDepartments.map((dept) => {
+                const active = selectedDept === dept.id;
+                const count = deptCounts[dept.id] || 0;
+                return (
+                  <button
+                    key={dept.id}
+                    type="button"
+                    onClick={() => setSelectedDept(dept.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
+                      active
+                        ? "bg-zinc-900 text-white shadow-sm"
+                        : "bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80"
+                    }`}
+                  >
                     <span
-                      className={`text-[11px] font-semibold px-1.5 py-0.2 rounded-full ${
-                        active
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-200/80 text-slate-700"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: dept.color }}
+                    />
+                    <span>{dept.name}</span>
+                    {count > 0 && (
+                      <span
+                        className={`text-[10px] font-semibold px-1.5 rounded-full ${
+                          active
+                            ? "bg-white/20 text-white"
+                            : "bg-zinc-900/8 text-zinc-600"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </header>
 
-      {/* Filter Bar */}
-      <div className="max-w-7xl w-full mx-auto px-3 sm:px-5 pt-3 pb-2 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[160px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Effortless Inline Quick-Add + Compact Filter Row */}
+      <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">
+        <form
+          onSubmit={handleQuickAdd}
+          className="glass-surface rounded-2xl p-1.5 flex items-center gap-1.5"
+        >
           <input
             type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Пошук у відділі «${activeDeptInfo.name}»...`}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() =>
-              setDateFilter(dateFilter === "today" ? "all" : "today")
+            value={quickTitle}
+            onChange={(e) => setQuickTitle(e.target.value)}
+            placeholder={
+              quickVoice.listening
+                ? quickVoice.interimText || "Слухаю... Говоріть задачу"
+                : "Швидко додати задачу собі..."
             }
-            className={`px-3 py-2 rounded-xl text-xs font-medium border transition ${
-              dateFilter === "today"
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-            }`}
-          >
-            {dateFilter === "today" ? "За сьогодні" : "Усі дні"}
-          </button>
-
+            className="flex-1 bg-transparent px-3 py-2 text-sm sm:text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
+          />
           <button
             type="button"
-            onClick={() => setOnlyMine((v) => !v)}
-            className={`px-3 py-2 rounded-xl text-xs font-medium border transition ${
-              onlyMine
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+            onClick={quickVoice.toggle}
+            title="Надиктувати задачу голосом"
+            className={`p-2.5 rounded-xl transition shrink-0 ${
+              quickVoice.listening
+                ? "bg-rose-500 text-white animate-pulse"
+                : "bg-white/75 hover:bg-white text-zinc-600"
             }`}
           >
-            Тільки мої
+            {quickVoice.listening ? (
+              <MicOff className="w-4 h-4" />
+            ) : (
+              <Mic className="w-4 h-4" />
+            )}
           </button>
-
           <button
-            type="button"
-            onClick={() => fetchData(true)}
-            title="Оновити дошку"
-            className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+            type="submit"
+            disabled={quickSaving || !quickTitle.trim()}
+            title="Додати у «Виконати»"
+            className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-1 transition disabled:opacity-35 shrink-0"
           >
-            <RefreshCw
-              className={`w-4 h-4 ${refreshing ? "animate-spin text-blue-600" : ""}`}
-            />
+            <Send className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Додати</span>
           </button>
+        </form>
+
+        {/* Subtle Filter Chips */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                setDateFilter(dateFilter === "today" ? "all" : "today")
+              }
+              className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                dateFilter === "today"
+                  ? "bg-zinc-900 text-white"
+                  : "bg-white/60 text-zinc-600 hover:bg-white/85 border border-white/80"
+              }`}
+            >
+              {dateFilter === "today" ? "Сьогодні" : "Усі дні"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnlyMine((v) => !v)}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                onlyMine
+                  ? "bg-zinc-900 text-white"
+                  : "bg-white/60 text-zinc-600 hover:bg-white/85 border border-white/80"
+              }`}
+            >
+              Тільки мої
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {showSearch ? (
+              <div className="flex items-center bg-white/80 border border-white rounded-full px-2.5 py-1">
+                <Search className="w-3.5 h-3.5 text-zinc-400 mr-1.5" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Пошук..."
+                  autoFocus
+                  className="w-28 sm:w-44 bg-transparent text-xs text-zinc-900 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setShowSearch(false);
+                  }}
+                  className="text-zinc-400 hover:text-zinc-700 ml-1"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowSearch(true)}
+                className="p-1.5 rounded-full bg-white/60 hover:bg-white/85 border border-white/80 text-zinc-600 transition"
+                title="Пошук"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => fetchData(true)}
+              title="Оновити"
+              className="p-1.5 rounded-full bg-white/60 hover:bg-white/85 border border-white/80 text-zinc-600 transition"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-zinc-900" : ""}`}
+              />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Mobile Column Switcher (< lg) */}
-      <div className="lg:hidden sticky top-[106px] z-20 bg-slate-100/95 backdrop-blur-xs px-3 py-2">
-        <div className="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1 rounded-xl">
+      {/* Mobile Glass Column Switcher (< lg) */}
+      <div className="lg:hidden px-3 py-1.5">
+        <div className="grid grid-cols-3 gap-1 glass-surface p-1 rounded-2xl">
           {COLUMNS.map((col) => {
             const active = mobileColumn === col.id;
             const count = tasksByStatus[col.id].length;
@@ -535,19 +631,19 @@ export function KanbanApp() {
                 key={col.id}
                 type="button"
                 onClick={() => setMobileColumn(col.id)}
-                className={`py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                className={`py-2 px-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition ${
                   active
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600"
+                    ? "bg-white text-zinc-900 shadow-sm"
+                    : "text-zinc-600"
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${col.dotColor}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${col.dotColor}`} />
                 <span className="truncate">{col.title}</span>
                 <span
-                  className={`text-[11px] px-1.5 rounded-full ${
+                  className={`text-[10px] font-semibold px-1.5 rounded-full ${
                     active
-                      ? "bg-slate-100 text-slate-800"
-                      : "bg-slate-300/60 text-slate-600"
+                      ? "bg-zinc-100 text-zinc-700"
+                      : "bg-zinc-900/8 text-zinc-500"
                   }`}
                 >
                   {count}
@@ -559,12 +655,13 @@ export function KanbanApp() {
       </div>
 
       {/* Main Board Area */}
-      <main className="max-w-7xl w-full mx-auto px-3 sm:px-5 flex-1">
+      <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 flex-1">
         {/* Mobile Single Column View */}
-        <div className="lg:hidden space-y-2.5 pt-1">
+        <div className="lg:hidden space-y-3 pt-2">
           {tasksByStatus[mobileColumn].length === 0 ? (
-            <div className="bg-white/70 border border-dashed border-slate-300 rounded-2xl p-8 text-center text-sm text-slate-400">
-              У колонці «{COLUMNS.find((c) => c.id === mobileColumn)?.title}» поки порожньо
+            <div className="glass-surface rounded-2xl p-8 text-center text-sm text-zinc-400">
+              У колонці «{COLUMNS.find((c) => c.id === mobileColumn)?.title}»
+              поки порожньо
             </div>
           ) : (
             tasksByStatus[mobileColumn].map((task) => (
@@ -579,7 +676,7 @@ export function KanbanApp() {
           )}
         </div>
 
-        {/* Desktop 3-Column Drag-and-Drop Board */}
+        {/* Desktop 3-Column Glass Board */}
         <div className="hidden lg:grid lg:grid-cols-3 gap-4 pt-2 items-start">
           {COLUMNS.map((col) => {
             const colTasks = tasksByStatus[col.id];
@@ -593,29 +690,25 @@ export function KanbanApp() {
                 }}
                 onDragLeave={() => setDragOverCol(null)}
                 onDrop={(e) => handleDrop(e, col.id)}
-                className={`rounded-2xl border transition min-h-[65vh] flex flex-col ${
-                  isOver
-                    ? "bg-blue-50/70 border-blue-400 ring-2 ring-blue-200"
-                    : "bg-slate-200/50 border-slate-200/80"
+                className={`glass-surface rounded-3xl transition min-h-[65vh] flex flex-col ${
+                  isOver ? "ring-2 ring-zinc-900/25 bg-white/75" : ""
                 }`}
               >
-                <div
-                  className={`px-4 py-3 rounded-t-2xl flex items-center justify-between border-b border-slate-200/70 ${col.headerBg}`}
-                >
+                <div className="px-4 py-3.5 flex items-center justify-between border-b border-white/60">
                   <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-full ${col.dotColor}`} />
-                    <h2 className={`font-bold text-sm ${col.headerText}`}>
+                    <span className={`w-2 h-2 rounded-full ${col.dotColor}`} />
+                    <h2 className="font-semibold text-sm text-zinc-800">
                       {col.title}
                     </h2>
                   </div>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/80 text-slate-700">
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-white/80 text-zinc-600">
                     {colTasks.length}
                   </span>
                 </div>
 
-                <div className="p-3 space-y-2.5 flex-1">
+                <div className="p-3 space-y-3 flex-1">
                   {colTasks.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300/80 rounded-xl">
+                    <div className="p-6 text-center text-xs text-zinc-400 border border-dashed border-zinc-300/70 rounded-2xl">
                       Перетягніть задачу сюди
                     </div>
                   ) : (
@@ -637,23 +730,15 @@ export function KanbanApp() {
         </div>
       </main>
 
-      {/* Mobile Floating Action Buttons */}
-      <div className="lg:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => setTaskModal({ mode: "create", autoStartVoice: true })}
-          title="Надиктувати нову задачу голосом"
-          className="w-13 h-13 rounded-2xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white flex items-center justify-center shadow-xl shadow-rose-600/30"
-        >
-          <Mic className="w-5 h-5" />
-        </button>
+      {/* Mobile Floating Glass Action Button (for assigning to a colleague / details) */}
+      <div className="lg:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2">
         <button
           type="button"
           onClick={() => setTaskModal({ mode: "create" })}
-          className="inline-flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm shadow-xl shadow-blue-600/30"
+          className="inline-flex items-center gap-2 px-4 py-3.5 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-[0.97] text-white font-medium text-sm shadow-xl shadow-zinc-900/25 transition"
         >
-          <Plus className="w-5 h-5" />
-          Нова задача
+          <Plus className="w-4 h-4" />
+          Дати задачу колезі
         </button>
       </div>
 

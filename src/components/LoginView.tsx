@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { LayoutGrid, Lock, User, LogIn, ChevronDown } from "lucide-react";
+import { Lock, User, ArrowRight, ChevronDown } from "lucide-react";
 import { DEPARTMENT_MAP, DirectoryUser, SafeUser } from "@/lib/types";
 
 interface LoginViewProps {
@@ -58,25 +58,28 @@ export function LoginView({ storageMode, onLoggedIn }: LoginViewProps) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100 p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200/80 p-6 sm:p-8">
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 mb-3">
-            <LayoutGrid className="w-7 h-7" />
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-sm glass-modal rounded-3xl p-6 sm:p-8">
+        <div className="mb-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/75 border border-white/90 text-xs font-medium text-zinc-600 mb-3">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            Робоча дошка
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Канбан Команди</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+            Вхід у систему
+          </h1>
+          <p className="text-sm text-zinc-500 mt-1">
             Оберіть своє ім&apos;я та введіть 3-значний код
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="relative">
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-600 mb-1.5">
               Ім&apos;я та прізвище
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={identifier}
@@ -90,7 +93,7 @@ export function LoginView({ storageMode, onLoggedIn }: LoginViewProps) {
                 placeholder="Почніть вводити прізвище..."
                 autoComplete="off"
                 required
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base"
+                className="w-full pl-10 pr-9 py-3 rounded-2xl bg-white/80 border border-white/90 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:bg-white text-base transition"
               />
               <button
                 type="button"
@@ -99,14 +102,14 @@ export function LoginView({ storageMode, onLoggedIn }: LoginViewProps) {
                   e.preventDefault();
                   setShowDropdown((v) => !v);
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 p-1"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 p-1"
               >
                 <ChevronDown className="w-4 h-4" />
               </button>
             </div>
 
             {showDropdown && filteredDirectory.length > 0 && (
-              <div className="absolute z-20 mt-1 w-full max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100">
+              <div className="absolute z-20 mt-1.5 w-full max-h-56 overflow-y-auto glass-modal rounded-2xl divide-y divide-zinc-200/50">
                 {filteredDirectory.map((u) => {
                   const dept = DEPARTMENT_MAP[u.department];
                   return (
@@ -119,9 +122,9 @@ export function LoginView({ storageMode, onLoggedIn }: LoginViewProps) {
                         setSelectedUserId(u.id);
                         setShowDropdown(false);
                       }}
-                      className="w-full text-left px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between gap-2 transition"
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-white/90 flex items-center justify-between gap-2 transition"
                     >
-                      <span className="text-sm font-medium text-slate-900 truncate">
+                      <span className="text-sm font-medium text-zinc-900 truncate">
                         {u.full_name}
                       </span>
                       {dept && (
@@ -139,11 +142,11 @@ export function LoginView({ storageMode, onLoggedIn }: LoginViewProps) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              Пароль (3 цифри)
+            <label className="block text-xs font-medium text-zinc-600 mb-1.5">
+              Код доступу (3 цифри)
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 inputMode="numeric"
@@ -154,16 +157,16 @@ export function LoginView({ storageMode, onLoggedIn }: LoginViewProps) {
                 placeholder="•••"
                 autoComplete="current-password"
                 required
-                className="w-full pl-10 pr-3.5 py-3 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-center text-xl tracking-[0.4em] font-bold"
+                className="w-full pl-10 pr-3.5 py-3 rounded-2xl bg-white/80 border border-white/90 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:bg-white text-center text-xl tracking-[0.45em] font-semibold transition"
               />
             </div>
-            <p className="text-[11px] text-slate-400 mt-1.5 text-center">
+            <p className="text-[11px] text-zinc-400 mt-1.5 text-center">
               Вводиться один раз — далі вхід автоматичний
             </p>
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+            <div className="p-3 rounded-2xl bg-rose-50/90 border border-rose-200/80 text-rose-700 text-sm">
               {error}
             </div>
           )}
@@ -171,27 +174,16 @@ export function LoginView({ storageMode, onLoggedIn }: LoginViewProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold flex items-center justify-center gap-2 transition disabled:opacity-60 shadow-md shadow-blue-600/20"
+            className="w-full py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white font-medium flex items-center justify-center gap-2 transition disabled:opacity-60 shadow-lg shadow-zinc-900/15"
           >
-            <LogIn className="w-4 h-4" />
-            {loading ? "Вхід..." : "Увійти"}
+            <span>{loading ? "Вхід..." : "Увійти"}</span>
+            <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
         {storageMode === "local" && (
-          <div className="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
-            <div className="font-semibold text-slate-700">
-              Доступ адміністратора:
-            </div>
-            <div>
-              <code className="font-mono bg-white px-1.5 py-0.5 rounded border">
-                Адміністратор
-              </code>{" "}
-              (або <code className="font-mono bg-white px-1 py-0.5 rounded border">admin</code>) / код:{" "}
-              <code className="font-mono bg-white px-1.5 py-0.5 rounded border font-bold">
-                777
-              </code>
-            </div>
+          <div className="mt-5 p-3 rounded-2xl bg-white/60 border border-white/80 text-xs text-zinc-600">
+            Адміністратор / код: <strong className="font-mono">777</strong>
           </div>
         )}
       </div>
