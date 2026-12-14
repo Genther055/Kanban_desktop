@@ -322,17 +322,18 @@ export function TaskModal({
         {/* Read-Only View Mode (when opening an existing task) */}
         {mode === "edit" && task && !isEditing ? (
           <div className="p-5 space-y-4 overflow-y-auto flex-1">
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                  className={`inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-1.5 rounded-xl shadow-xs ${
                     task.status === "done"
-                      ? "bg-emerald-100 text-emerald-800"
+                      ? "bg-emerald-600 text-white"
                       : task.status === "in_progress"
-                        ? "bg-sky-100 text-sky-800"
-                        : "bg-slate-200 text-slate-800"
+                        ? "bg-sky-600 text-white"
+                        : "bg-zinc-800 text-white"
                   }`}
                 >
+                  <span className="w-2 h-2 rounded-full bg-white/90" />
                   {task.status === "done"
                     ? "Готово"
                     : task.status === "in_progress"
@@ -340,9 +341,9 @@ export function TaskModal({
                       : "Виконати"}
                 </span>
                 {task.priority === "urgent" && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
-                    <Flame className="w-3.5 h-3.5" />
-                    Терміново
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-1.5 rounded-xl bg-rose-600 text-white shadow-xs">
+                    <Flame className="w-4 h-4 fill-current" />
+                    ТЕРМІНОВО
                   </span>
                 )}
               </div>

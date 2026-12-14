@@ -24,6 +24,7 @@ import {
   Pencil,
   CalendarClock,
   Clock,
+  Flame,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -921,34 +922,45 @@ export function KanbanApp() {
                   task.status === "done"
                     ? {
                         label: "Готово",
-                        cls: "bg-emerald-500/15 text-emerald-800",
+                        cls: "bg-emerald-600 text-white",
                       }
                     : task.status === "in_progress"
                       ? {
                           label: "В роботі",
-                          cls: "bg-sky-500/15 text-sky-800",
+                          cls: "bg-sky-600 text-white",
                         }
                       : {
                           label: "Виконати",
-                          cls: "bg-zinc-900/8 text-zinc-700",
+                          cls: "bg-zinc-800 text-white",
                         };
 
                 return (
                   <div
                     key={task.id}
                     onClick={() => setTaskModal({ mode: "edit", task })}
-                    className="glass-card rounded-2xl p-4 cursor-pointer space-y-2 transition"
+                    className={`glass-card rounded-2xl p-4 cursor-pointer space-y-2.5 transition ${
+                      task.priority === "urgent"
+                        ? "ring-1 ring-rose-400/70"
+                        : ""
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span
-                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${statusBadge.cls}`}
+                          className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-xl ${statusBadge.cls}`}
                         >
+                          <span className="w-1.5 h-1.5 rounded-full bg-white/90" />
                           {statusBadge.label}
                         </span>
+                        {task.priority === "urgent" && (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-xl bg-rose-600 text-white">
+                            <Flame className="w-3.5 h-3.5 fill-current" />
+                            ТЕРМІНОВО
+                          </span>
+                        )}
                         {dept && (
                           <span
-                            className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${dept.badgeBg} ${dept.badgeText}`}
+                            className={`text-xs font-medium px-2.5 py-1 rounded-xl ${dept.badgeBg} ${dept.badgeText}`}
                           >
                             {dept.name}
                           </span>
