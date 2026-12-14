@@ -43,6 +43,18 @@ interface SpotlightRect {
   height: number;
 }
 
+function getFriendlyGreeting(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Вітаємо!";
+  if (parts.length === 1) return `Вітаємо, ${parts[0]}!`;
+  const second = parts[1];
+  // Якщо друге слово — повне ім'я (не ініціали типу "В.Д.")
+  if (second.length >= 2 && !second.includes(".")) {
+    return `Вітаємо, ${second}!`;
+  }
+  return "Вітаємо!";
+}
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -81,29 +93,29 @@ export function OnboardingTour({
     const list: TourStepDef[] = [
       {
         id: "welcome",
-        title: `Вітаємо, ${user.full_name.split(" ")[0]}!`,
+        title: getFriendlyGreeting(user.full_name),
         body: [
-          `Ваш відділ: ${dept?.name ?? user.department}. Зараз ми пройдемося прямо по реальних кнопках на вашому екрані та детально розберемо кожну функцію.`,
-          "Не поспішайте — читайте у зручному темпі, повертайтеся назад кнопкою «←» якщо потрібно. Усе максимально зрозуміло!",
+          `Ваш відділ: ${dept?.name ?? user.department}. Зараз ми пройдемося прямо по реальних кнопках на екрані та спокійно розберемо кожну функцію.`,
+          "Читайте у своєму темпі — завжди можна повернутися кнопкою «← Назад».",
         ],
-        tip: "Навчання проходиться один раз, щоб ви впевнено орієнтувалися в системі з першого дня.",
+        tip: "Навчання проходиться один раз, щоб ви впевнено користувалися системою з першого дня.",
       },
       {
         id: "dept-tabs",
         selectors: ['[data-tour="dept-tabs"]'],
         title: "Ваші відділи та вкладка «Від мене»",
         body: [
-          "Тут відображається ваш робочий відділ із кількістю активних задач (адмін бачить усі відділи).",
-          "Поруч — синя вкладка «Від мене»: у ній зібрані всі задачі, які ВИ призначили іншим колегам (навіть в інші відділи). Там одразу видно статус (Виконати / В роботі / Готово) і галочки перегляду: ✓ — доставлено, ✓✓ — колега вже побачив задачу.",
+          "Зверху — ваш відділ із кількістю активних задач.",
+          "Синя вкладка «Від мене» показує всі задачі, які ВИ дали іншим колегам (навіть в інші відділи): їхній статус і галочки перегляду (✓ — доставлено, ✓✓ — колега вже побачив).",
         ],
       },
       {
         id: "power-bar",
         selectors: ['[data-tour="power-bar"]'],
-        title: "Графік відключень світла (Черга 6.2)",
+        title: "⚡ Графік світла (Черга 6.2)",
         body: [
-          "Ця смужка автоматично підтягує реальний графік Вінницяобленерго по нашій адресі і показує, чи є зараз світло та через скільки хвилин зміна.",
-          "Натисніть на смужку — вона розгорнеться й покаже всі 24 години на сьогодні (і на завтра, щойно з'явиться).",
+          "Показує, чи є зараз світло за графіком Вінницяобленерго і через скільки хвилин зміна.",
+          "Натисніть на смужку — розгорнеться графік на всі 24 години.",
         ],
       },
       {
@@ -111,8 +123,8 @@ export function OnboardingTour({
         selectors: ['[data-tour="morning-plan"]'],
         title: "☀️ План на день (зранку)",
         body: [
-          "Кожного ранку натискайте цю жовту кнопку, щоб внести одразу ВЕСЬ список своїх задач на день.",
-          "Можна вписати задачі по рядках або натиснути мікрофон 🎤 і продиктувати вголос своїми словами — система сама прибере «доброго ранку / треба» й розіб'є план на окремі задачі. Усі вони одразу потраплять у колонку «Виконати».",
+          "Зранку натискайте цю жовту кнопку, щоб внести одразу ВЕСЬ список задач на день.",
+          "Пишіть або диктуйте голосом 🎤 — система сама обріже «доброго ранку / треба» й розіб'є план на окремі задачі в колонці «Виконати».",
         ],
       },
       {
@@ -120,8 +132,7 @@ export function OnboardingTour({
         selectors: ['[data-tour="quick-add"]'],
         title: "Швидко додати 1 задачу собі",
         body: [
-          "Якщо протягом дня з'явилася одна нова задача особисто для вас — просто впишіть її сюди або натисніть іконку мікрофона 🎤 поруч і відправте.",
-          "Це найшвидший спосіб за 5 секунд зафіксувати задачу без відкриття додаткових вікон.",
+          "Потрібно швидко записати 1 задачу собі протягом дня? Впишіть її сюди або натисніть мікрофон 🎤 поруч і відправте.",
         ],
       },
       {
@@ -132,8 +143,8 @@ export function OnboardingTour({
         ],
         title: "+ Створити задачу (собі або колезі)",
         body: [
-          "Натискайте цю кнопку, коли потрібно створити детальну задачу або делегувати її іншому працівнику (навіть в інший відділ!).",
-          "Всередині ви вказуєте: назву (можна голосом 🎤), коментар/деталі, обираєте працівника в «Кому призначити» (відділ підставиться сам), за потреби додаєте Дедлайн (є швидкі кнопки «Сьогодні 17:00» / «Завтра 12:00» або точний час) та позначку «🔥 ТЕРМІНОВО». Колезі миттєво прийде сповіщення на телефон!",
+          "Натискайте цю кнопку, щоб створити детальну задачу або делегувати її колезі з будь-якого відділу.",
+          "Всередині: назва (можна голосом 🎤), коментар, вибір працівника «Кому призначити», Дедлайн (кнопки «Сьогодні 17:00» / «Завтра 12:00» або точний час) і «🔥 ТЕРМІНОВО». Колезі одразу прийде Push на телефон!",
         ],
       },
       {
@@ -144,16 +155,15 @@ export function OnboardingTour({
         ],
         title: "3 колонки: Виконати → В роботі → Готово",
         body: [
-          "Усі задачі рухаються зліва направо: почали роботу — тисніть «▶ В роботу» (піде відлік часу); закінчили — тисніть зелену «✓ Готово» (запишеться час виконання).",
-          "Якщо у вашому відділі є задача колеги, яку ви можете взяти на себе — тисніть «Взяти в роботу», і виконавцем автоматично станете ви. Натиснули випадково? Кнопка «↩ Повернути» поверне задачу назад.",
-          "Натискання на саму картку відкриває її в режимі перегляду (щоб нічого випадково не стерти), а редагування вмикається кнопкою «✏️ Змінити».",
+          "Почали роботу — тисніть «▶ В роботу». Закінчили — зелену «✓ Готово». Натиснули випадково — «↩ Повернути».",
+          "Чужу вільну задачу у відділі можна перехопити кнопкою «Взяти в роботу». Щоб змінити текст задачі — відкрийте картку й натисніть «✏️ Змінити».",
         ],
       },
       {
         id: "practice",
-        title: "Спробуйте самі на пробній задачі!",
+        title: "Практика: перемістіть задачу по колонках!",
         body: [
-          "Закріпимо на практиці: впишіть (або продиктуйте 🎤) будь-яку пробну задачу, візьміть її в роботу й завершіть. Вона тренувальна й не збережеться на дошці.",
+          "Спробуйте самі прямо зараз — подивіться, як картка переходить між «Виконати», «В роботі» та «Готово»:",
         ],
         interactivePractice: true,
       },
@@ -162,28 +172,26 @@ export function OnboardingTour({
         selectors: ['[data-tour="filters"]'],
         title: "Фільтри, Команда в мережі та Інструкція",
         body: [
-          "• «Усі дні / Сьогодні» — перемикає між усіма задачами та лише сьогоднішніми.",
-          "• «Тільки мої» — показує тільки задачі, призначені особисто вам.",
-          "• Іконка людей (👥) — показує, скільки працівників у відділі та хто з них зараз у мережі (зелена крапка) або коли заходив востаннє.",
-          "• «Інструкція» — завжди під рукою, якщо захочете перечитати правила або пройти це навчання ще раз. Праворуч — Пошук (🔍) та Оновити (🔄).",
+          "• «Усі дні / Сьогодні» і «Тільки мої» — швидкий відбір задач.",
+          "• Іконка людей (👥) — хто з колег зараз у мережі (зелена крапка) або коли заходив востаннє.",
+          "• «Інструкція» — завжди поруч, щоб щось згадати. Праворуч — Пошук (🔍) та Оновити (🔄).",
         ],
       },
       {
         id: "activity-log",
         selectors: ['[data-tour="activity-log"]'],
-        title: "🕒 Журнал активності та відновлення видалених",
+        title: "🕒 Журнал активності",
         body: [
-          "Тут зберігається історія всіх дій по відділу: хто створив задачу, хто перемістив, хто змінив текст («Було → Стало») і хто видалив.",
-          "Найважливіше: якщо хтось випадково видалив задачу — відкрийте в журналі вкладку «Видалені» і натисніть кнопку «↩ Відновити». Задача одразу повернеться на дошку!",
+          "Тут історія всіх дій по відділу: створення, переміщення, зміни тексту та видалення.",
+          "Якщо хтось випадково видалив задачу — відкрийте вкладку «Видалені» і натисніть «↩ Відновити»!",
         ],
       },
       {
         id: "notifications",
         selectors: ['[data-tour="notifications"]'],
-        title: "🔔 Дзвіночок (сповіщення всередині додатку)",
+        title: "🔔 Сповіщення в додатку",
         body: [
-          "Коли колега призначає вам задачу, тут з'являється червона цифра з кількістю нових повідомлень.",
-          "Натисніть на дзвіночок і виберіть повідомлення — додаток одразу відкриє саме ту задачу.",
+          "Червона цифра показує нові задачі, які вам призначили колеги. Натисніть на повідомлення — одразу відкриється потрібна задача.",
         ],
       },
       {
@@ -191,8 +199,7 @@ export function OnboardingTour({
         selectors: ['[data-tour="support"]'],
         title: "🛟 Технічна підтримка",
         body: [
-          "Якщо щось не працює, не приходять сповіщення або є ідея, як зробити додаток зручнішим — натисніть цю іконку.",
-          "Можна написати текстом або надиктувати голосом 🎤 — ваше звернення одразу отримає IT-спеціаліст і підійде допомогти.",
+          "Якщо щось не працює або є ідея, як покращити систему — напишіть або продиктуйте голосом 🎤 сюди, і вам допоможуть.",
         ],
       },
     ];
@@ -202,19 +209,17 @@ export function OnboardingTour({
         {
           id: "admin-analytics",
           selectors: ['[data-tour="admin-analytics"]'],
-          title: "📊 Статистика команди (для керівника)",
+          title: "📊 Статистика команди (адмін)",
           body: [
-            "У режимі адміністратора ця кнопка показує повну картину по всіх 8 відділах і кожному працівнику за Сьогодні, 7 днів, 30 днів або за весь час.",
-            "Видно кількість задач у Черзі, в Роботі, Готово та середній час виконання — зручно оцінювати завантаженість колективу.",
+            "Показує Чергу, Роботу, Готово та середній час виконання по всіх 8 відділах і по кожному працівнику за Сьогодні, 7 або 30 днів.",
           ],
         },
         {
           id: "admin-panel",
           selectors: ['[data-tour="admin-panel"]'],
-          title: "🛡️ Адмін-панель (для керівника)",
+          title: "🛡️ Адмін-панель (адмін)",
           body: [
-            "Тут ви керуєте всіма працівниками: створюєте нові акаунти, змінюєте 3-значні коди доступу, копіюєте список кодів для команди.",
-            "Також усередині є кнопка «QR додатка» — відкриває готовий плакат із QR-кодом для друку та швидкого встановлення додатку на Android та iPhone.",
+            "Керування працівниками, 3-значними кодами доступу, копіювання списку кодів та кнопка «QR додатка» для встановлення на телефони.",
           ],
         }
       );
@@ -225,8 +230,7 @@ export function OnboardingTour({
       selectors: ['[data-tour="profile"]'],
       title: "👤 Профіль: Сповіщення та Великий шрифт",
       body: [
-        "Через іконку Профілю (👤) зверху справа ви завжди можете увімкнути або перевірити Push-сповіщення на телефон та перемкнути «Великий шрифт і кнопки».",
-        "Важливо: якщо сповіщення колись вимкнуться чи перестануть приходити — зайдіть у Профіль (👤) → «Увімкнути на цьому телефоні» → «Тест сповіщення».",
+        "Якщо сповіщення колись вимкнуться — зайдіть у Профіль (👤) → «Увімкнути на цьому телефоні» → «Тест сповіщення».",
       ],
       finalSetup: true,
     });
@@ -237,7 +241,6 @@ export function OnboardingTour({
   const [stepIdx, setStepIdx] = useState(0);
   const currentStep = steps[stepIdx];
 
-  // Live spotlight rect around target element
   const [spotRect, setSpotRect] = useState<SpotlightRect | null>(null);
   const [viewport, setViewport] = useState({ w: 390, h: 800 });
 
@@ -309,7 +312,7 @@ export function OnboardingTour({
       window.removeEventListener("resize", measureTarget);
       window.removeEventListener("scroll", measureTarget, true);
     };
-  }, [currentStep.selectors, measureTarget, stepIdx]);
+  }, [currentStep.selectors, measureTarget, stepIdx, largeMode]);
 
   function handleCreatePractice(e: React.FormEvent) {
     e.preventDefault();
@@ -367,32 +370,33 @@ export function OnboardingTour({
     }
   }
 
-  // Розраховуємо позицію підказки (під підсвіченою кнопкою або над нею, якщо кнопка внизу)
-  const cardWidth = Math.min(420, viewport.w - 24);
+  // Жорстко вписуємо картку в межі екрана (навіть у Великому режимі кнопка «Далі» ЗАВЖДИ на екрані!)
+  const safeMargin = 12;
+  const cardWidth = Math.min(430, viewport.w - safeMargin * 2);
   let placeAbove = false;
   let cardTop: number | undefined;
   let cardBottom: number | undefined;
+  let cardMaxHeight = viewport.h - safeMargin * 2;
   let cardLeft = Math.round((viewport.w - cardWidth) / 2);
   let arrowLeft: number | null = null;
 
   if (spotRect) {
-    const spaceBelow = viewport.h - (spotRect.top + spotRect.height);
-    const spaceAbove = spotRect.top;
-    placeAbove = spaceBelow < 270 && spaceAbove > spaceBelow;
+    const spaceBelow = viewport.h - (spotRect.top + spotRect.height) - safeMargin;
+    const spaceAbove = spotRect.top - safeMargin;
+    placeAbove = spaceBelow < 280 && spaceAbove > spaceBelow;
 
     if (placeAbove) {
-      cardBottom = Math.max(16, viewport.h - spotRect.top + 14);
+      cardBottom = Math.max(safeMargin, viewport.h - spotRect.top + 12);
+      cardMaxHeight = Math.max(220, viewport.h - cardBottom - safeMargin);
     } else {
-      cardTop = Math.min(
-        viewport.h - 240,
-        Math.max(16, spotRect.top + spotRect.height + 14)
-      );
+      cardTop = Math.max(safeMargin, spotRect.top + spotRect.height + 12);
+      cardMaxHeight = Math.max(220, viewport.h - cardTop - safeMargin);
     }
 
     const targetCenterX = spotRect.left + spotRect.width / 2;
     cardLeft = Math.max(
-      12,
-      Math.min(viewport.w - cardWidth - 12, targetCenterX - cardWidth / 2)
+      safeMargin,
+      Math.min(viewport.w - cardWidth - safeMargin, targetCenterX - cardWidth / 2)
     );
     arrowLeft = Math.max(
       24,
@@ -406,7 +410,7 @@ export function OnboardingTour({
 
   return (
     <div className="fixed inset-0 z-[70] pointer-events-auto">
-      {/* Backdrop: either full dim (no target) or real cutout spotlight around target */}
+      {/* Backdrop: either full dim or real cutout spotlight around target */}
       {spotRect ? (
         <div
           className="fixed rounded-2xl transition-all duration-300 pointer-events-none ring-2 ring-white shadow-[0_0_0_9999px_rgba(15,23,42,0.62)]"
@@ -421,14 +425,15 @@ export function OnboardingTour({
         <div className="fixed inset-0 bg-zinc-950/60 backdrop-blur-[3px]" />
       )}
 
-      {/* Floating Coachmark Card anchored right to the highlighted button */}
+      {/* Floating Coachmark Card — ALWAYS fits viewport height cleanly */}
       <div
-        className={`fixed transition-all duration-300 glass-modal rounded-3xl shadow-2xl border border-white flex flex-col max-h-[78vh] ${
+        className={`fixed transition-all duration-300 glass-modal rounded-3xl shadow-2xl border border-white flex flex-col ${
           !spotRect ? "top-1/2 -translate-y-1/2" : ""
         }`}
         style={{
           width: cardWidth,
           left: cardLeft,
+          maxHeight: cardMaxHeight,
           ...(spotRect
             ? placeAbove
               ? { bottom: cardBottom }
@@ -448,11 +453,11 @@ export function OnboardingTour({
           />
         )}
 
-        {/* Progress Header (no close button — unskippable on first login!) */}
-        <div className="px-5 pt-4 pb-2.5 border-b border-zinc-200/70 space-y-2">
+        {/* Sticky Progress Header */}
+        <div className="px-4 sm:px-5 pt-3.5 pb-2.5 border-b border-zinc-200/70 space-y-2 shrink-0">
           <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
             <span className="inline-flex items-center gap-1.5 text-zinc-900">
-              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <Sparkles className="w-4 h-4 text-blue-600" />
               Гід по системі
             </span>
             <span>
@@ -467,27 +472,60 @@ export function OnboardingTour({
           </div>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="px-5 py-4 overflow-y-auto space-y-3">
-          <h2 className="text-base sm:text-lg font-bold text-zinc-900 leading-snug">
+        {/* Scrollable Body (larger, crisp, easy-to-read text) */}
+        <div className="px-4 sm:px-5 py-3.5 overflow-y-auto flex-1 space-y-3">
+          <h2 className="text-lg font-bold text-zinc-900 leading-snug">
             {currentStep.title}
           </h2>
 
-          <div className="space-y-2 text-xs sm:text-sm text-zinc-700 leading-relaxed">
+          <div className="space-y-2 text-[15px] text-zinc-700 leading-relaxed">
             {currentStep.body.map((p, i) => (
               <p key={i}>{p}</p>
             ))}
           </div>
 
           {currentStep.tip && (
-            <div className="p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 text-xs text-emerald-900">
+            <div className="p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 text-sm text-emerald-900">
               {currentStep.tip}
             </div>
           )}
 
-          {/* Hands-on Practice Step */}
+          {/* Interactive Hands-on Practice WITH real 3-column tab transitions! */}
           {currentStep.interactivePractice && (
             <div className="pt-1 space-y-3">
+              {/* Live 3-column mini-tabs showing where the task currently lives */}
+              {practicePhase !== "input" && (
+                <div className="grid grid-cols-3 gap-1 bg-zinc-200/80 p-1 rounded-xl text-xs font-bold">
+                  <div
+                    className={`py-1.5 px-1 rounded-lg text-center transition ${
+                      practicePhase === "todo"
+                        ? "bg-white text-zinc-900 shadow-xs"
+                        : "text-zinc-500"
+                    }`}
+                  >
+                    Виконати {practicePhase === "todo" ? "(1)" : "(0)"}
+                  </div>
+                  <div
+                    className={`py-1.5 px-1 rounded-lg text-center transition ${
+                      practicePhase === "in_progress"
+                        ? "bg-sky-600 text-white shadow-xs"
+                        : "text-zinc-500"
+                    }`}
+                  >
+                    В роботі {practicePhase === "in_progress" ? "(1)" : "(0)"}
+                  </div>
+                  <div
+                    className={`py-1.5 px-1 rounded-lg text-center transition ${
+                      practicePhase === "done"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-zinc-500"
+                    }`}
+                  >
+                    Готово {practicePhase === "done" ? "(1)" : "(0)"}
+                  </div>
+                </div>
+              )}
+
               {practicePhase === "input" && (
                 <form onSubmit={handleCreatePractice} className="space-y-2.5">
                   <div className="flex items-center gap-1.5 bg-white border-2 border-zinc-900 rounded-2xl p-1.5">
@@ -502,12 +540,12 @@ export function OnboardingTour({
                       }
                       onChange={(e) => setPracticeInput(e.target.value)}
                       placeholder="Напишіть або продиктуйте 🎤..."
-                      className="flex-1 bg-transparent px-2.5 py-1.5 text-sm text-zinc-900 focus:outline-none min-w-0"
+                      className="flex-1 bg-transparent px-2.5 py-1.5 text-base text-zinc-900 focus:outline-none min-w-0"
                     />
                     <button
                       type="button"
                       onClick={voice.toggle}
-                      className={`p-2 rounded-xl transition shrink-0 ${
+                      className={`p-2.5 rounded-xl transition shrink-0 ${
                         voice.listening
                           ? "bg-rose-600 text-white animate-pulse"
                           : "bg-zinc-100 hover:bg-zinc-200 text-zinc-700"
@@ -530,7 +568,7 @@ export function OnboardingTour({
                         key={sample}
                         type="button"
                         onClick={() => setPracticeInput(sample)}
-                        className="px-2.5 py-1 rounded-full bg-white border border-zinc-200 text-xs text-zinc-700 hover:bg-zinc-100"
+                        className="px-3 py-1.5 rounded-full bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                       >
                         {sample}
                       </button>
@@ -542,54 +580,54 @@ export function OnboardingTour({
                     disabled={
                       !practiceInput.trim() && !voice.interimText.trim()
                     }
-                    className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold disabled:opacity-40"
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-sm font-semibold disabled:opacity-40"
                   >
-                    1. Додати пробну задачу у «Виконати»
+                    1. Додати у «Виконати»
                   </button>
                 </form>
               )}
 
               {practicePhase === "todo" && (
-                <div className="p-3.5 rounded-2xl bg-white border-2 border-zinc-900/20 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                <div className="p-3.5 rounded-2xl bg-white border-2 border-zinc-900/20 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-zinc-500">
                     <span className="font-semibold text-zinc-800">
-                      Колонка «Виконати»
+                      Зараз у колонці «Виконати»
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {nowTime}
+                      <Clock className="w-3.5 h-3.5" /> {nowTime}
                     </span>
                   </div>
-                  <div className="text-sm font-semibold text-zinc-900">
+                  <div className="text-base font-bold text-zinc-900">
                     {practiceTitle}
                   </div>
                   <button
                     type="button"
                     onClick={() => setPracticePhase("in_progress")}
-                    className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5 ring-4 ring-blue-500/30 animate-pulse"
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-sm font-semibold flex items-center justify-center gap-1.5 ring-4 ring-blue-500/30 animate-pulse"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <Play className="w-4 h-4 fill-current" />
                     2. Натисніть «В роботу»
                   </button>
                 </div>
               )}
 
               {practicePhase === "in_progress" && (
-                <div className="p-3.5 rounded-2xl bg-white border-2 border-emerald-500/30 space-y-2">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="px-2 py-0.5 rounded-md bg-sky-600 text-white font-bold">
+                <div className="p-3.5 rounded-2xl bg-white border-2 border-sky-500/40 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-sky-600 text-white font-bold">
                       В роботі
                     </span>
-                    <span className="inline-flex items-center gap-1 text-sky-700 font-medium">
-                      <Timer className="w-3 h-3" /> Активність: 1 хв
+                    <span className="inline-flex items-center gap-1 text-sky-700 font-semibold">
+                      <Timer className="w-3.5 h-3.5" /> Активність: 1 хв
                     </span>
                   </div>
-                  <div className="text-sm font-semibold text-zinc-900">
+                  <div className="text-base font-bold text-zinc-900">
                     {practiceTitle}
                   </div>
                   <button
                     type="button"
                     onClick={() => setPracticePhase("done")}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 ring-4 ring-emerald-500/30 animate-pulse"
+                    className="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-1.5 ring-4 ring-emerald-500/30 animate-pulse"
                   >
                     <Check className="w-4 h-4" />
                     3. Натисніть «Готово»
@@ -598,22 +636,24 @@ export function OnboardingTour({
               )}
 
               {practicePhase === "done" && (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2 font-semibold">
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm flex items-center gap-2.5 font-semibold">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  Чудово! Ви щойно пройшли повний цикл задачі. Тисніть «Далі»!
+                  <span>
+                    Супер! Картка перейшла у «Готово». Тисніть «Далі»!
+                  </span>
                 </div>
               )}
             </div>
           )}
 
-          {/* Final Step: Push + Large Mode right here */}
+          {/* Final Step: Push + Large Mode */}
           {currentStep.finalSetup && (
             <div className="space-y-2.5 pt-1">
               <div className="p-3 rounded-2xl bg-blue-50/90 border border-blue-200/80 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Bell className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span className="text-xs font-semibold text-zinc-900">
+                    <span className="text-sm font-semibold text-zinc-900">
                       Сповіщення на телефон
                     </span>
                   </div>
@@ -621,7 +661,7 @@ export function OnboardingTour({
                     type="button"
                     onClick={handleEnablePush}
                     disabled={pushState === "done"}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
                       pushState === "done"
                         ? "bg-emerald-600 text-white"
                         : "bg-blue-600 hover:bg-blue-700 text-white"
@@ -631,7 +671,7 @@ export function OnboardingTour({
                   </button>
                 </div>
                 {pushMsg && (
-                  <div className="text-[11px] text-zinc-700 bg-white/80 px-2.5 py-1.5 rounded-lg">
+                  <div className="text-xs text-zinc-700 bg-white/80 px-2.5 py-1.5 rounded-lg">
                     {pushMsg}
                   </div>
                 )}
@@ -640,19 +680,19 @@ export function OnboardingTour({
               <div className="p-3 rounded-2xl bg-white/90 border border-zinc-200/70 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Eye className="w-4 h-4 text-zinc-700 shrink-0" />
-                  <span className="text-xs font-semibold text-zinc-900">
+                  <span className="text-sm font-semibold text-zinc-900">
                     Великий шрифт і кнопки
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onToggleLargeMode(!largeMode)}
-                  className={`w-11 h-6 rounded-full transition p-0.5 shrink-0 ${
+                  className={`w-12 h-7 rounded-full transition p-0.5 shrink-0 ${
                     largeMode ? "bg-zinc-900" : "bg-zinc-300"
                   }`}
                 >
                   <div
-                    className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    className={`w-6 h-6 rounded-full bg-white shadow-xs transition-transform ${
                       largeMode ? "translate-x-5" : "translate-x-0"
                     }`}
                   />
@@ -662,15 +702,15 @@ export function OnboardingTour({
           )}
         </div>
 
-        {/* Navigation Footer */}
-        <div className="px-5 py-3.5 border-t border-zinc-200/70 flex items-center justify-between gap-2">
+        {/* Sticky Navigation Footer — ALWAYS visible on screen! */}
+        <div className="px-4 sm:px-5 py-3 border-t border-zinc-200/70 flex items-center justify-between gap-2 shrink-0 bg-white/50 rounded-b-3xl">
           {stepIdx > 0 ? (
             <button
               type="button"
               onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-              className="inline-flex items-center gap-1 px-3.5 py-2.5 rounded-xl border border-zinc-300 text-zinc-700 text-xs font-semibold hover:bg-white/70 transition"
+              className="inline-flex items-center gap-1 px-3.5 py-2.5 rounded-xl border border-zinc-300 text-zinc-700 text-sm font-semibold hover:bg-white/70 transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4" />
               Назад
             </button>
           ) : (
@@ -682,7 +722,7 @@ export function OnboardingTour({
               type="button"
               disabled={!canGoNext}
               onClick={() => setStepIdx((i) => i + 1)}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs sm:text-sm font-semibold transition disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold transition disabled:opacity-40"
             >
               <span>{stepIdx === 0 ? "Почати екскурсію" : "Далі"}</span>
               <ArrowRight className="w-4 h-4" />
@@ -691,7 +731,7 @@ export function OnboardingTour({
             <button
               type="button"
               onClick={onComplete}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition"
             >
               <CheckCircle2 className="w-4 h-4" />
               Готово! Почати роботу
