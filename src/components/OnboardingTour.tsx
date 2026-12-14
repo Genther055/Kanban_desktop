@@ -14,9 +14,22 @@ import {
   Eye,
   Sparkles,
   ArrowRight,
+  ArrowLeft,
   Timer,
   Clock,
   CheckCircle2,
+  History,
+  LifeBuoy,
+  BookOpen,
+  Zap,
+  Users,
+  Search,
+  RefreshCw,
+  RotateCcw,
+  Pencil,
+  User as UserIcon,
+  CalendarClock,
+  Flame,
 } from "lucide-react";
 import { DEPARTMENT_MAP, SafeUser } from "@/lib/types";
 import { useVoiceRecognition } from "@/lib/voice";
@@ -40,6 +53,8 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+const TOTAL_STEPS = 8;
+
 export function OnboardingTour({
   user,
   vapidPublicKey,
@@ -47,7 +62,7 @@ export function OnboardingTour({
   onToggleLargeMode,
   onComplete,
 }: OnboardingTourProps) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+  const [step, setStep] = useState<number>(1);
   const [practiceInput, setPracticeInput] = useState("");
   const [practiceTitle, setPracticeTitle] = useState("");
   const [pushState, setPushState] = useState<"idle" | "done" | "error">("idle");
@@ -82,7 +97,7 @@ export function OnboardingTour({
     if (voice.listening) voice.stop();
     if (!combined) return;
     setPracticeTitle(combined);
-    setStep(3);
+    setStep(4);
   }
 
   async function handleEnablePush() {
@@ -102,7 +117,7 @@ export function OnboardingTour({
       const perm = await Notification.requestPermission();
       if (perm !== "granted") {
         setPushState("error");
-        setPushMsg("Дозвіл не надано — можна увімкнути пізніше в Профілі.");
+        setPushMsg("Дозвіл не надано — можна увімкнути пізніше в Профілі (👤).");
         return;
       }
       const reg = await navigator.serviceWorker.ready;
@@ -129,21 +144,20 @@ export function OnboardingTour({
     }
   }
 
-  const totalSteps = 6;
-  const progressPct = Math.round((step / totalSteps) * 100);
+  const progressPct = Math.round((step / TOTAL_STEPS) * 100);
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-zinc-950/55 backdrop-blur-md p-0 sm:p-4">
       <div className="w-full sm:max-w-md glass-modal rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden">
-        {/* Top Progress Bar (no close button — unskippable!) */}
+        {/* Top Progress Bar (unskippable!) */}
         <div className="px-5 pt-5 pb-3 border-b border-zinc-200/70 space-y-2.5">
           <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
             <span className="inline-flex items-center gap-1.5 text-zinc-900">
               <Sparkles className="w-4 h-4 text-blue-600" />
-              Швидке навчання
+              Навчання роботі в системі
             </span>
             <span>
-              Крок {step} із {totalSteps}
+              Крок {step} із {TOTAL_STEPS}
             </span>
           </div>
           <div className="h-2 w-full rounded-full bg-zinc-200/80 overflow-hidden">
@@ -174,15 +188,13 @@ export function OnboardingTour({
                 <p className="text-sm text-zinc-600 leading-relaxed">
                   Ваш відділ: <b>{dept?.name ?? user.department}</b>.
                   <br />
-                  За <b>1 хвилину</b> ми разом потренуємося на пробній задачі —
-                  ви самі спробуєте всі кнопки, і далі працювати буде дуже
-                  легко!
+                  Зараз за <b>1–2 хвилини</b> ми пройдемо <b>усі кнопки, колонки та функції</b> додатку й разом потренуємося на пробній задачі.
                 </p>
               </div>
 
               <div className="p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 text-xs text-emerald-900">
                 Тренувальна задача <b>не збережеться</b> на реальну дошку —
-                сміливо натискайте!
+                сміливо натискайте і не бійтесь нічого зламати!
               </div>
 
               <button
@@ -196,19 +208,115 @@ export function OnboardingTour({
             </div>
           )}
 
-          {/* STEP 2: Practice typing or dictating a task */}
+          {/* STEP 2: 3 Columns & Filters */}
           {step === 2 && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               <div>
                 <h2 className="text-lg font-bold text-zinc-900">
-                  1. Створіть пробну задачу
+                  1. Три колонки та фільтри
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-600 mt-1">
-                  Напишіть будь-яку тренувальну задачу нижче <b>або натисніть мікрофон 🎤</b> і продиктуйте її вголос:
+                  Уся робота ділиться на <b>3 прості колонки</b>:
                 </p>
               </div>
 
+              <div className="space-y-2 text-xs sm:text-sm">
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-zinc-800 text-white text-xs font-bold shrink-0">
+                    Виконати
+                  </span>
+                  <span className="text-zinc-600">
+                    Нові задачі на день і задачі, які вам прислали колеги.
+                  </span>
+                </div>
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-sky-600 text-white text-xs font-bold shrink-0">
+                    В роботі
+                  </span>
+                  <span className="text-zinc-600">
+                    Те, що ви робите прямо зараз. Тут іде живий таймер роботи.
+                  </span>
+                </div>
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0">
+                    Готово
+                  </span>
+                  <span className="text-zinc-600">
+                    Завершені задачі — система сама фіксує час початку, кінця та
+                    загальний час виконання.
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white/75 border border-white text-xs text-zinc-600 space-y-1.5">
+                <div className="font-semibold text-zinc-800">
+                  Зручні фільтри над колонками:
+                </div>
+                <div>
+                  • <b>Усі дні / Сьогодні</b> — показати лише сьогоднішні задачі.
+                </div>
+                <div>
+                  • <b>Тільки мої</b> — сховати чужі задачі відділу й бачити лише
+                  свої.
+                </div>
+                <div className="flex items-center gap-1.5">
+                  • <Search className="w-3.5 h-3.5 text-zinc-500" />{" "}
+                  <b>Пошук</b> і{" "}
+                  <RefreshCw className="w-3.5 h-3.5 text-zinc-500" />{" "}
+                  <b>Оновити</b> — знайти замовлення або оновити список вручну.
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="px-4 py-3 rounded-2xl border border-zinc-300 text-zinc-700 text-sm font-medium"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="flex-1 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
+                >
+                  Далі: створимо задачу
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Practice typing or dictating a task + Morning plan explanation */}
+          {step === 3 && (
+            <div className="space-y-3.5">
+              <div>
+                <h2 className="text-lg font-bold text-zinc-900">
+                  2. Додайте пробну задачу (текстом або 🎤)
+                </h2>
+                <p className="text-xs sm:text-sm text-zinc-600 mt-1">
+                  На головному екрані є 2 способи додати задачі собі:
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-amber-50/85 border border-amber-200/70 text-xs text-amber-950 space-y-1">
+                <div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/30 font-semibold">
+                    <Sun className="w-3 h-3 text-amber-700" />
+                    План на день
+                  </span>{" "}
+                  — зранку, щоб внести одразу <b>кілька задач списком</b>.
+                </div>
+                <div>
+                  <b>«+ 1 задача собі...»</b> — швидко додати <b>одну задачу</b>{" "}
+                  протягом дня.
+                </div>
+              </div>
+
               <form onSubmit={handleCreatePractice} className="space-y-3">
+                <div className="text-xs font-medium text-zinc-700">
+                  Спробуйте прямо зараз написати або продиктувати 1 пробну задачу:
+                </div>
                 <div className="flex items-center gap-1.5 bg-white border-2 border-zinc-900 rounded-2xl p-1.5 shadow-sm">
                   <input
                     type="text"
@@ -221,7 +329,6 @@ export function OnboardingTour({
                     }
                     onChange={(e) => setPracticeInput(e.target.value)}
                     placeholder="Наприклад: Прибрати робоче місце"
-                    autoFocus
                     className="flex-1 bg-transparent px-3 py-2 text-sm sm:text-base text-zinc-900 focus:outline-none min-w-0"
                   />
                   <button
@@ -242,7 +349,6 @@ export function OnboardingTour({
                   </button>
                 </div>
 
-                {/* Quick sample chips if user prefers tapping */}
                 <div className="flex flex-wrap gap-1.5">
                   <span className="text-[11px] text-zinc-400 w-full">
                     Або натисніть готовий приклад:
@@ -263,31 +369,43 @@ export function OnboardingTour({
                   ))}
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={
-                    !practiceInput.trim() && !voice.interimText.trim()
-                  }
-                  className="w-full py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-40"
-                >
-                  Додати у колонку «Виконати»
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="px-4 py-3 rounded-2xl border border-zinc-300 text-zinc-700 text-sm font-medium"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      !practiceInput.trim() && !voice.interimText.trim()
+                    }
+                    className="flex-1 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-40"
+                  >
+                    Додати у «Виконати»
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
               </form>
             </div>
           )}
 
-          {/* STEP 3: Tap "В роботу" on their real-looking practice card */}
-          {step === 3 && (
+          {/* STEP 4: Tap "В роботу" on their practice card */}
+          {step === 4 && (
             <div className="space-y-4">
               <div>
                 <h2 className="text-lg font-bold text-zinc-900">
-                  2. Починаєте роботу — тисніть «В роботу»
+                  3. Починаєте роботу — тисніть «В роботу»
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-600 mt-1">
-                  Ось ваша задача з&apos;явилася в колонці <b>Виконати</b>.
-                  Натисніть кнопку <b>«▶ В роботу»</b> на картці нижче, щоб
-                  перейти далі:
+                  Натисніть чорну кнопку <b>«▶ В роботу»</b> на вашій картці
+                  нижче.{" "}
+                  <span className="text-zinc-500">
+                    (Якщо задача у відділі чужа, кнопка називається «Взяти в
+                    роботу» — ви можете перехопити її, якщо вільні.)
+                  </span>
                 </p>
               </div>
 
@@ -306,7 +424,7 @@ export function OnboardingTour({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setStep(4)}
+                  onClick={() => setStep(5)}
                   className="w-full inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold shadow-lg ring-4 ring-blue-500/35 animate-pulse transition"
                 >
                   <Play className="w-4 h-4 fill-current" />
@@ -323,16 +441,24 @@ export function OnboardingTour({
             </div>
           )}
 
-          {/* STEP 4: Tap "Готово" on their practice card */}
-          {step === 4 && (
+          {/* STEP 5: Tap "Готово" + Return & Edit explanation */}
+          {step === 5 && (
             <div className="space-y-4">
               <div>
                 <h2 className="text-lg font-bold text-zinc-900">
-                  3. Закінчили роботу — тисніть «Готово»
+                  4. Закінчили — тисніть «Готово»
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-600 mt-1">
-                  Чудово! Задача перейшла у <b>В роботі</b> й пішов відлік часу.
-                  Коли виконаєте її — натисніть зелену кнопку <b>«✓ Готово»</b>:
+                  Натисніть зелену кнопку <b>«✓ Готово»</b>. Поруч завжди є{" "}
+                  <span className="inline-flex items-center gap-0.5 font-medium text-zinc-700">
+                    <RotateCcw className="w-3 h-3" /> Повернути
+                  </span>
+                  , якщо натиснули випадково. А щоб змінити текст картки —
+                  відкрийте її й натисніть{" "}
+                  <span className="inline-flex items-center gap-0.5 font-medium text-zinc-700">
+                    <Pencil className="w-3 h-3" /> Змінити
+                  </span>
+                  .
                 </p>
               </div>
 
@@ -350,7 +476,7 @@ export function OnboardingTour({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setStep(5)}
+                  onClick={() => setStep(6)}
                   className="w-full inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-lg ring-4 ring-emerald-500/35 animate-pulse transition"
                 >
                   <Check className="w-4 h-4" />
@@ -367,75 +493,201 @@ export function OnboardingTour({
             </div>
           )}
 
-          {/* STEP 5: Morning Plan + Delegating + Sent Tab */}
-          {step === 5 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-emerald-700 font-semibold text-sm bg-emerald-50 p-3 rounded-2xl border border-emerald-200/70">
-                <CheckCircle2 className="w-5 h-5 shrink-0" />
-                Супер! Тепер ще 3 важливі кнопки:
+          {/* STEP 6: Delegating + Deadline + Urgent + Sent Tab + Checkmarks */}
+          {step === 6 && (
+            <div className="space-y-3.5">
+              <div>
+                <h2 className="text-lg font-bold text-zinc-900">
+                  5. Як дати задачу колезі та бачити її статус
+                </h2>
               </div>
 
               <div className="space-y-2.5 text-xs sm:text-sm text-zinc-700">
-                <div className="p-3.5 rounded-2xl bg-white/90 border border-white flex items-start gap-3">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-900 text-xs font-semibold shrink-0">
-                    <Sun className="w-3.5 h-3.5 text-amber-600" />
-                    План на день
-                  </span>
-                  <span>
-                    Зранку натисніть цю кнопку, щоб внести одразу <b>весь список задач</b> на день (текстом або голосом).
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-white/90 border border-white flex items-start gap-3">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-900 text-white text-xs font-semibold shrink-0">
-                    <Plus className="w-3.5 h-3.5" />
-                    Створити
-                  </span>
-                  <span>
-                    Щоб <b>дати задачу колезі</b> (навіть з іншого відділу), вказати <b>Дедлайн</b> або <b>Терміново</b>.
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-white/90 border border-white flex items-start gap-3">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 text-white text-xs font-semibold shrink-0">
-                    <Send className="w-3 h-3" />
-                    Від мене
-                  </span>
-                  <span>
-                    Тут видно статус задач, які ви дали іншим, і{" "}
-                    <span className="text-sky-600 font-semibold inline-flex items-center gap-0.5">
-                      <CheckCheck className="w-3.5 h-3.5" /> дві галочки
+                <div className="p-3.5 rounded-2xl bg-white/90 border border-white space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-900 text-white text-xs font-semibold shrink-0">
+                      <Plus className="w-3.5 h-3.5" />
+                      Створити задачу
                     </span>
-                    , коли колега вже побачив задачу.
-                  </span>
+                    <span className="font-semibold text-zinc-900">
+                      — кнопка внизу справа
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-600">
+                    Оберіть працівника з <b>будь-якого відділу</b>, за потреби
+                    додайте{" "}
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-indigo-700">
+                      <CalendarClock className="w-3.5 h-3.5" /> Дедлайн
+                    </span>{" "}
+                    або{" "}
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">
+                      <Flame className="w-3 h-3 fill-current" /> ТЕРМІНОВО
+                    </span>
+                    . Колезі одразу прийде сповіщення на телефон!
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-white/90 border border-white space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 text-white text-xs font-semibold shrink-0">
+                      <Send className="w-3 h-3" />
+                      Від мене
+                    </span>
+                    <span className="font-semibold text-zinc-900">
+                      — контроль ваших доручень
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-600">
+                    Навіть якщо колега в іншому відділі, тут видно статус його
+                    роботи (<b>Виконати / В роботі / Готово</b>), кнопка{" "}
+                    <b>«Змінити»</b> та галочки перегляду:
+                  </p>
+                  <div className="text-xs text-zinc-600 pt-0.5">
+                    • <b>✓ (сіра)</b> — ще не відкривав(ла) дошку
+                    <br />•{" "}
+                    <span className="text-sky-600 font-semibold inline-flex items-center gap-0.5">
+                      <CheckCheck className="w-3.5 h-3.5" /> (дві сині)
+                    </span>{" "}
+                    — колега вже бачив(ла) задачу!
+                  </div>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setStep(6)}
-                className="w-full py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
-              >
-                Зрозуміло, останній крок
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(5)}
+                  className="px-4 py-3 rounded-2xl border border-zinc-300 text-zinc-700 text-sm font-medium"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(7)}
+                  className="flex-1 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
+                >
+                  Далі: усі іконки панелі
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           )}
 
-          {/* STEP 6: Personalize (Large font + Push) & Finish */}
-          {step === 6 && (
+          {/* STEP 7: Every icon & utility on the screen explained */}
+          {step === 7 && (
+            <div className="space-y-3.5">
+              <div>
+                <h2 className="text-lg font-bold text-zinc-900">
+                  6. Що означає кожна іконка на екрані
+                </h2>
+              </div>
+
+              <div className="space-y-2 text-xs text-zinc-700">
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+                    <History className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-zinc-900">
+                      Журнал активності (годинник зверху)
+                    </div>
+                    Історія дій по відділу. Якщо хтось випадково видалив задачу —
+                    відкрийте вкладку <b>«Видалені»</b> і натисніть{" "}
+                    <b>«Відновити»</b>!
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <Bell className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-zinc-900">
+                      Дзвіночок (сповіщення в додатку)
+                    </div>
+                    Список усіх нових задач, які вам призначили. Натискання
+                    одразу відкриває потрібну задачу.
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-zinc-900 text-white flex items-center justify-center shrink-0">
+                    <LifeBuoy className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-zinc-900">
+                      Технічна підтримка (рятувальне коло)
+                    </div>
+                    Якщо щось не працює або є побажання — напишіть чи продиктуйте
+                    голосом сюди, і вам допоможуть.
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-zinc-900">
+                      Черга 6.2 · Графік світла
+                    </div>
+                    Показує, коли вимкнуть або увімкнуть світло. Натисніть на
+                    смужку, щоб побачити всі 24 години.
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-white/90 border border-white flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-zinc-900">
+                      Команда відділу +{" "}
+                      <span className="inline-flex items-center gap-0.5 text-blue-700">
+                        <BookOpen className="w-3.5 h-3.5" /> Інструкція
+                      </span>
+                    </div>
+                    Іконка людей показує, хто з колег зараз <b>у мережі</b>. А
+                    кнопка <b>«Інструкція»</b> завжди поруч, якщо захочете щось
+                    згадати!
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(6)}
+                  className="px-4 py-3 rounded-2xl border border-zinc-300 text-zinc-700 text-sm font-medium"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(8)}
+                  className="flex-1 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
+                >
+                  Останній крок: Сповіщення
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 8: Profile, Push Notifications (and how to re-enable if turned off!), Large Mode */}
+          {step === 8 && (
             <div className="space-y-4">
               <div>
                 <h2 className="text-lg font-bold text-zinc-900">
-                  Останній крок — налаштуйте під себе
+                  7. Сповіщення та Профіль (👤)
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-600 mt-1">
-                  Увімкніть сповіщення, щоб одразу бачити нові задачі на екрані
-                  телефону:
+                  Увімкніть сповіщення прямо зараз, щоб нові задачі приходили на
+                  екран телефону:
                 </p>
               </div>
 
-              {/* Push button */}
+              {/* Push enable card */}
               <div className="p-3.5 rounded-2xl bg-blue-50/85 border border-blue-200/80 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
@@ -471,6 +723,17 @@ export function OnboardingTour({
                 )}
               </div>
 
+              {/* How to re-enable if notifications stop */}
+              <div className="p-3 rounded-2xl bg-amber-50/85 border border-amber-200/70 text-xs text-amber-950 flex items-start gap-2">
+                <UserIcon className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  <b>Запам&apos;ятайте:</b> якщо сповіщення колись вимкнуться чи
+                  перестануть приходити — натисніть іконку <b>Профілю (👤)</b>{" "}
+                  зверху справа → <b>«Увімкнути на цьому телефоні»</b> →{" "}
+                  <b>«Тест сповіщення»</b>.
+                </span>
+              </div>
+
               {/* Large Mode toggle */}
               <div className="p-3.5 rounded-2xl bg-white/90 border border-white flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -482,7 +745,7 @@ export function OnboardingTour({
                       Великий шрифт і кнопки
                     </div>
                     <div className="text-[11px] text-zinc-500">
-                      Зручніше читати й натискати
+                      Можна вмикати/вимикати в Профілі (👤)
                     </div>
                   </div>
                 </div>
@@ -501,14 +764,23 @@ export function OnboardingTour({
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={onComplete}
-                className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-base flex items-center justify-center gap-2 shadow-lg transition"
-              >
-                <CheckCircle2 className="w-5 h-5" />
-                Готово! Перейти до роботи
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(7)}
+                  className="px-4 py-3.5 rounded-2xl border border-zinc-300 text-zinc-700 text-sm font-medium"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onComplete}
+                  className="flex-1 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-base flex items-center justify-center gap-2 shadow-lg transition"
+                >
+                  <CheckCircle2 className="w-5 h-5" />
+                  Готово! Почати роботу
+                </button>
+              </div>
             </div>
           )}
         </div>
