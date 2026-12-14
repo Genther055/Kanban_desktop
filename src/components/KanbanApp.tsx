@@ -69,6 +69,7 @@ export function KanbanApp() {
   const [aiVoiceEnabled, setAiVoiceEnabled] = useState(false);
   const [largeMode, setLargeMode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [updateReady, setUpdateReady] = useState(false);
   const loadedVersionRef = useRef<string | null>(null);
 
   const [users, setUsers] = useState<SafeUser[]>([]);
@@ -230,10 +231,45 @@ export function KanbanApp() {
     }
   }, []);
 
-  // Автоматична перевірка оновлень додатку (важливо для встановленого PWA на iPhone!)
+  // Автоматична перевірка оновлень додатку (iPhone PWA + Android + ПК)
+  const applyAppReload = useCallback(async () => {
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update();
+      }
+    } catch {
+      // ignore
+    }
+    window.location.reload();
+  }, []);
+
+  const hasOpenModal = Boolean(
+    taskModal ||
+      showMorningModal ||
+      showAdminModal ||
+      showProfileModal ||
+      showNotifications ||
+      showActivityLog ||
+      showAnalytics ||
+      showTeamPresence ||
+      showSupport
+  );
+
+  const hasOpenModalRef = useRef(hasOpenModal);
+  useEffect(() => {
+    hasOpenModalRef.current = hasOpenModal;
+    // Якщо оновлення чекало, поки користувач закриє вікно — оновлюємо одразу після закриття
+    if (!hasOpenModal && updateReady) {
+      applyAppReload();
+    }
+  }, [hasOpenModal, updateReady, applyAppReload]);
+
   const checkForAppUpdate = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const res = await fetch(`/api/auth/me?t=${Date.now()}`, {
+        cache: "no-store",
+      });
       if (!res.ok) return;
       const data = await res.json();
       if (
@@ -241,23 +277,35 @@ export function KanbanApp() {
         loadedVersionRef.current &&
         data.appVersion !== loadedVersionRef.current
       ) {
-        window.location.reload();
+        const activeTag = document.activeElement?.tagName;
+        const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA";
+        if (!hasOpenModalRef.current && !isTyping) {
+          applyAppReload();
+        } else {
+          setUpdateReady(true);
+        }
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [applyAppReload]);
 
-  // Fetch on login + poll every 10s + refresh & auto-update check on tab/app resume
+  // Fetch on login + poll tasks every 10s + check app version every 30s + on resume
   useEffect(() => {
     if (!user) return;
     fetchData(false);
 
-    const interval = setInterval(() => {
+    const taskInterval = setInterval(() => {
       if (document.visibilityState === "visible") {
         fetchData(false);
       }
     }, 10_000);
+
+    const versionInterval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        checkForAppUpdate();
+      }
+    }, 30_000);
 
     const onResume = () => {
       if (document.visibilityState === "visible") {
@@ -268,7 +316,8 @@ export function KanbanApp() {
     window.addEventListener("focus", onResume);
     document.addEventListener("visibilitychange", onResume);
     return () => {
-      clearInterval(interval);
+      clearInterval(taskInterval);
+      clearInterval(versionInterval);
       window.removeEventListener("focus", onResume);
       document.removeEventListener("visibilitychange", onResume);
     };
@@ -693,6 +742,20 @@ export function KanbanApp() {
           </div>
         </div>
       </header>
+
+      {/* Automatic Update Ready Banner (only if user was mid-edit when update arrived) */}
+      {updateReady && (
+        <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2.5">
+          <button
+            type="button"
+            onClick={applyAppReload}
+            className="w-full py-2.5 px-4 rounded-2xl bg-zinc-900 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-md"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Вийшло оновлення додатку — натисніть, щоб оновити зараз
+          </button>
+        </div>
+      )}
 
       {/* Install as Mobile App Banner (Android 1-tap / iOS guide) */}
       <InstallAppBanner />
