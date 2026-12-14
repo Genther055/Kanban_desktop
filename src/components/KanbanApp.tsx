@@ -25,6 +25,7 @@ import {
   CalendarClock,
   Clock,
   Flame,
+  BookOpen,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -57,6 +58,7 @@ import { PushPromptBanner } from "./PushPromptBanner";
 import { isUserOnline, TeamPresenceModal } from "./TeamPresenceModal";
 import { SupportModal } from "./SupportModal";
 import { PowerScheduleBar } from "./PowerScheduleBar";
+import { GuideModal } from "./GuideModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -107,6 +109,7 @@ export function KanbanApp() {
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showTeamPresence, setShowTeamPresence] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -253,7 +256,8 @@ export function KanbanApp() {
       showActivityLog ||
       showAnalytics ||
       showTeamPresence ||
-      showSupport
+      showSupport ||
+      showGuide
   );
 
   const hasOpenModalRef = useRef(hasOpenModal);
@@ -883,6 +887,16 @@ export function KanbanApp() {
                 </button>
               </>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowGuide(true)}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-white/75 text-zinc-800 hover:bg-white border border-white transition"
+              title="Покрокова інструкція користувача"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-blue-600" />
+              <span>Інструкція</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -1298,6 +1312,13 @@ export function KanbanApp() {
           aiVoiceEnabled={aiVoiceEnabled}
           onClose={() => setShowSupport(false)}
           onSubmitted={(msg) => showToast(msg)}
+        />
+      )}
+
+      {showGuide && (
+        <GuideModal
+          onClose={() => setShowGuide(false)}
+          onOpenSupport={() => setShowSupport(true)}
         />
       )}
 
