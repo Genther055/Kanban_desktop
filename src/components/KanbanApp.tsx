@@ -533,7 +533,7 @@ export function KanbanApp() {
           <div className="min-w-0">
             <div className="font-semibold text-base text-zinc-900 tracking-tight truncate">
               {viewMode === "sent"
-                ? "Від мене колегам"
+                ? "Від мене"
                 : activeDeptInfo?.name ?? "Канбан"}
             </div>
             <div className="text-[11px] text-zinc-500 truncate">
@@ -707,67 +707,69 @@ export function KanbanApp() {
 
       {/* Effortless Inline Quick-Add + Compact Filter Row */}
       <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">
-        <form
-          onSubmit={handleQuickAdd}
-          className="glass-surface rounded-2xl p-1.5 flex items-center gap-1.5"
-        >
-          <input
-            type="text"
-            value={
-              quickVoice.listening && quickVoice.interimText
-                ? quickTitle
-                  ? `${quickTitle} ${quickVoice.interimText}`
-                  : quickVoice.interimText
-                : quickTitle
-            }
-            onChange={(e) => setQuickTitle(e.target.value)}
-            placeholder={
-              isQuickProcessing
-                ? "ШІ розшифровує голос..."
-                : isQuickRecording
-                  ? "Слухаю... Продиктуйте 1 задачу і натисніть стоп"
-                  : "+ Додати 1 задачу собі (або мікрофон 🎤)"
-            }
-            className="flex-1 bg-transparent px-3 py-2 text-sm sm:text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
-          />
-          <button
-            type="button"
-            disabled={isQuickProcessing}
-            onClick={() =>
-              aiVoiceEnabled ? quickAiVoice.toggle() : quickVoice.toggle()
-            }
-            title={
-              aiVoiceEnabled
-                ? "Надиктувати задачу голосом (ШІ)"
-                : "Надиктувати задачу голосом"
-            }
-            className={`p-2.5 rounded-xl transition shrink-0 ${
-              isQuickRecording
-                ? "bg-rose-500 text-white animate-pulse"
-                : "bg-white/75 hover:bg-white text-zinc-600"
-            }`}
+        {viewMode === "board" && (
+          <form
+            onSubmit={handleQuickAdd}
+            className="glass-surface rounded-2xl p-1.5 flex items-center gap-1.5"
           >
-            {isQuickProcessing ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : isQuickRecording ? (
-              <MicOff className="w-4 h-4" />
-            ) : (
-              <Mic className="w-4 h-4" />
-            )}
-          </button>
-          <button
-            type="submit"
-            disabled={
-              quickSaving ||
-              (!quickTitle.trim() && !quickVoice.interimText.trim())
-            }
-            title="Додати у «Виконати»"
-            className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-1 transition disabled:opacity-35 shrink-0"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Додати</span>
-          </button>
-        </form>
+            <input
+              type="text"
+              value={
+                quickVoice.listening && quickVoice.interimText
+                  ? quickTitle
+                    ? `${quickTitle} ${quickVoice.interimText}`
+                    : quickVoice.interimText
+                  : quickTitle
+              }
+              onChange={(e) => setQuickTitle(e.target.value)}
+              placeholder={
+                isQuickProcessing
+                  ? "ШІ розшифровує голос..."
+                  : isQuickRecording
+                    ? "Слухаю... Говоріть і натисніть стоп"
+                    : "+ 1 задача собі..."
+              }
+              className="flex-1 bg-transparent px-3 py-2 text-sm sm:text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
+            />
+            <button
+              type="button"
+              disabled={isQuickProcessing}
+              onClick={() =>
+                aiVoiceEnabled ? quickAiVoice.toggle() : quickVoice.toggle()
+              }
+              title={
+                aiVoiceEnabled
+                  ? "Надиктувати задачу голосом (ШІ)"
+                  : "Надиктувати задачу голосом"
+              }
+              className={`p-2.5 rounded-xl transition shrink-0 ${
+                isQuickRecording
+                  ? "bg-rose-500 text-white animate-pulse"
+                  : "bg-white/75 hover:bg-white text-zinc-600"
+              }`}
+            >
+              {isQuickProcessing ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : isQuickRecording ? (
+                <MicOff className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </button>
+            <button
+              type="submit"
+              disabled={
+                quickSaving ||
+                (!quickTitle.trim() && !quickVoice.interimText.trim())
+              }
+              title="Додати у «Виконати»"
+              className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-1 transition disabled:opacity-35 shrink-0"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Додати</span>
+            </button>
+          </form>
+        )}
 
         {/* Subtle Filter Chips */}
         <div className="flex items-center justify-between gap-2">
@@ -786,33 +788,37 @@ export function KanbanApp() {
               {dateFilter === "today" ? "Сьогодні" : "Усі дні"}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setOnlyMine((v) => !v)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition ${
-                onlyMine
-                  ? "bg-zinc-900 text-white"
-                  : "bg-white/60 text-zinc-600 hover:bg-white/85 border border-white/80"
-              }`}
-            >
-              Тільки мої
-            </button>
+            {viewMode === "board" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOnlyMine((v) => !v)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                    onlyMine
+                      ? "bg-zinc-900 text-white"
+                      : "bg-white/60 text-zinc-600 hover:bg-white/85 border border-white/80"
+                  }`}
+                >
+                  Тільки мої
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setShowTeamPresence(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80 transition"
-              title="Хто у відділі зараз в мережі"
-            >
-              <Users className="w-3.5 h-3.5 text-zinc-500" />
-              <span>{deptTeamStats.total}</span>
-              {deptTeamStats.online > 0 && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  {deptTeamStats.online}
-                </span>
-              )}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTeamPresence(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80 transition"
+                  title="Хто у відділі зараз в мережі"
+                >
+                  <Users className="w-3.5 h-3.5 text-zinc-500" />
+                  <span>{deptTeamStats.total}</span>
+                  {deptTeamStats.online > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      {deptTeamStats.online}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">

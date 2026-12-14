@@ -11,6 +11,8 @@ import {
   MicOff,
   Loader2,
   CalendarClock,
+  Pencil,
+  UserCheck,
 } from "lucide-react";
 import {
   DEPARTMENTS,
@@ -100,6 +102,7 @@ export function TaskModal({
   const [dueAtInput, setDueAtInput] = useState<string>(
     mode === "edit" && task ? toLocalDateTimeInput(task.due_at) : ""
   );
+  const [isEditing, setIsEditing] = useState<boolean>(mode !== "edit");
   const [voiceTarget, setVoiceTarget] = useState<"title" | "description">(
     "title"
   );
@@ -296,7 +299,9 @@ export function TaskModal({
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
           <h2 className="text-lg font-bold text-slate-900">
             {mode === "edit"
-              ? "Деталі задачі"
+              ? isEditing
+                ? "Редагування задачі"
+                : "Деталі задачі"
               : mode === "handoff"
                 ? "Передати задачу колезі"
                 : "Нова задача"}
@@ -305,6 +310,7 @@ export function TaskModal({
             type="button"
             onClick={() => {
               voice.stop();
+              aiVoice.stop();
               onClose();
             }}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
@@ -313,11 +319,164 @@ export function TaskModal({
           </button>
         </div>
 
-        {/* Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="p-5 space-y-4 overflow-y-auto flex-1"
-        >
+        {/* Read-Only View Mode (when opening an existing task) */}
+        {mode === "edit" && task && !isEditing ? (
+          <div className="p-5 space-y-4 overflow-y-auto flex-1">
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                    task.status === "done"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : task.status === "in_progress"
+                        ? "bg-sky-100 text-sky-800"
+                        : "bg-slate-200 text-slate-800"
+                  }`}
+                >
+                  {task.status === "done"
+                    ? "Готово"
+                    : task.status === "in_progress"
+                      ? "В роботі"
+                      : "Виконати"}
+                </span>
+                {task.priority === "urgent" && (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                    <Flame className="w-3.5 h-3.5" />
+                    Терміново
+                  </span>
+                )}
+              </div>
+
+              <h3 className="text-lg font-bold text-slate-900 leading-snug break-words">
+                {task.title}
+              </h3>
+
+              {task.description ? (
+                <p className="text-sm text-slate-700 whitespace-pre-wrap break-words bg-white/75 border border-slate-200/80 rounded-2xl p-3.5 leading-relaxed">
+                  {task.description}
+                </p>
+              ) : (
+                <p className="text-xs text-slate-400 italic">
+                  Коментар не додано
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
+                <div className="text-slate-400 mb-0.5">Виконавець</div>
+                <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  {task.assignee_name}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
+                <div className="text-slate-400 mb-0.5">Відділ</div>
+                <div className="font-semibold text-slate-900">
+                  {DEPARTMENTS.find((d) => d.id === task.department)?.name ??
+                    task.department}
+                </div>
+              </div>
+            </div>
+
+            {task.due_at && (
+              <div className="p-3 rounded-xl bg-indigo-50/80 border border-indigo-200/70 text-xs text-indigo-900 flex items-center gap-2 font-medium">
+                <CalendarClock className="w-4 h-4 text-indigo-600 shrink-0" />
+                Дедлайн: {formatFullDateTime(task.due_at)}
+              </div>
+            )}
+
+            <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1.5 text-xs text-slate-600">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-700 mb-1">
+                <Clock className="w-3.5 h-3.5" />
+                Облік часу та авторство
+              </div>
+              <div>
+                <span className="text-slate-400">Автор:</span>{" "}
+                <span className="font-medium text-slate-800">
+                  {task.creator_name}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400">Створено:</span>{" "}
+                {formatFullDateTime(task.created_at)}
+              </div>
+              {task.created_by !== task.assigned_to && (
+                <div>
+                  <span className="text-slate-400">Переглянуто виконавцем:</span>{" "}
+                  {task.seen_at ? (
+                    <span className="text-sky-700 font-medium">
+                      ✓✓ {formatFullDateTime(task.seen_at)}
+                    </span>
+                  ) : task.status !== "todo" ? (
+                    <span className="text-sky-700 font-medium">
+                      ✓✓ Взято в роботу
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">✓ Ще не переглянуто</span>
+                  )}
+                </div>
+              )}
+              {task.started_at && (
+                <div>
+                  <span className="text-slate-400">Взято в роботу:</span>{" "}
+                  {formatFullDateTime(task.started_at)}
+                </div>
+              )}
+              {task.completed_at && (
+                <div>
+                  <span className="text-slate-400">Завершено:</span>{" "}
+                  {formatFullDateTime(task.completed_at)}{" "}
+                  {task.started_at && (
+                    <span className="text-emerald-700 font-medium">
+                      (у роботі:{" "}
+                      {formatDuration(task.started_at, task.completed_at)})
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                {error}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {canDelete ? (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-rose-600 hover:bg-rose-50 text-sm font-medium transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Видалити
+                </button>
+              ) : (
+                <div />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold shadow-sm transition"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Змінити
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Edit / Create Form */
+          <form
+            onSubmit={handleSubmit}
+            className="p-5 space-y-4 overflow-y-auto flex-1"
+          >
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-sm font-medium text-slate-700">
@@ -632,7 +791,12 @@ export function TaskModal({
                 type="button"
                 onClick={() => {
                   voice.stop();
-                  onClose();
+                  aiVoice.stop();
+                  if (mode === "edit") {
+                    setIsEditing(false);
+                  } else {
+                    onClose();
+                  }
                 }}
                 className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50"
               >
@@ -654,6 +818,7 @@ export function TaskModal({
             </div>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

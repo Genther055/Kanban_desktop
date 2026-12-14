@@ -71,10 +71,10 @@ export function PowerScheduleBar() {
 
   const statusText = isOff
     ? data.nextChangeTime
-      ? `Світла немає · увімкнуть о ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
+      ? `Немає · до ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
       : "Світла немає за графіком"
     : data.nextChangeTime
-      ? `Світло є · відключення о ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
+      ? `Є · до ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
       : "Світло є до кінця доби";
 
   return (
