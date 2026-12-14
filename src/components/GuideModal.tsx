@@ -25,9 +25,14 @@ import {
 interface GuideModalProps {
   onClose: () => void;
   onOpenSupport: () => void;
+  onStartOnboarding: () => void;
 }
 
-export function GuideModal({ onClose, onOpenSupport }: GuideModalProps) {
+export function GuideModal({
+  onClose,
+  onOpenSupport,
+  onStartOnboarding,
+}: GuideModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-zinc-950/35 backdrop-blur-md p-0 sm:p-4">
       <div className="w-full sm:max-w-xl glass-modal rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden">
@@ -261,18 +266,32 @@ export function GuideModal({ onClose, onOpenSupport }: GuideModalProps) {
             </div>
           </div>
 
-          {/* Support button at bottom */}
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenSupport();
-            }}
-            className="w-full py-3.5 px-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"
-          >
-            <LifeBuoy className="w-4 h-4" />
-            Щось не працює або є питання? Написати в підтримку
-          </button>
+          {/* Replay Interactive Onboarding + Support buttons */}
+          <div className="space-y-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onStartOnboarding();
+              }}
+              className="w-full py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              Пройти інтерактивне тренування (1 хв)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenSupport();
+              }}
+              className="w-full py-3 px-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"
+            >
+              <LifeBuoy className="w-4 h-4" />
+              Є питання? Написати в техпідтримку
+            </button>
+          </div>
         </div>
       </div>
     </div>

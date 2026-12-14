@@ -59,6 +59,7 @@ import { isUserOnline, TeamPresenceModal } from "./TeamPresenceModal";
 import { SupportModal } from "./SupportModal";
 import { PowerScheduleBar } from "./PowerScheduleBar";
 import { GuideModal } from "./GuideModal";
+import { OnboardingTour } from "./OnboardingTour";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -110,6 +111,7 @@ export function KanbanApp() {
   const [showTeamPresence, setShowTeamPresence] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -247,6 +249,15 @@ export function KanbanApp() {
     window.location.reload();
   }, []);
 
+  // Завантажуємо обов'язковий онбординг для кожного нового працівника при першому вході
+  useEffect(() => {
+    if (!user || typeof window === "undefined") return;
+    const doneKey = `kanban_onboarding_done_${user.id}`;
+    if (localStorage.getItem(doneKey) !== "1") {
+      setShowOnboarding(true);
+    }
+  }, [user]);
+
   const hasOpenModal = Boolean(
     taskModal ||
       showMorningModal ||
@@ -257,7 +268,8 @@ export function KanbanApp() {
       showAnalytics ||
       showTeamPresence ||
       showSupport ||
-      showGuide
+      showGuide ||
+      showOnboarding
   );
 
   const hasOpenModalRef = useRef(hasOpenModal);
@@ -1319,6 +1331,21 @@ export function KanbanApp() {
         <GuideModal
           onClose={() => setShowGuide(false)}
           onOpenSupport={() => setShowSupport(true)}
+          onStartOnboarding={() => setShowOnboarding(true)}
+        />
+      )}
+
+      {showOnboarding && (
+        <OnboardingTour
+          user={user}
+          vapidPublicKey={vapidPublicKey}
+          largeMode={largeMode}
+          onToggleLargeMode={handleToggleLargeMode}
+          onComplete={() => {
+            localStorage.setItem(`kanban_onboarding_done_${user.id}`, "1");
+            setShowOnboarding(false);
+            showToast("Навчання завершено! Гарної роботи!");
+          }}
         />
       )}
 
