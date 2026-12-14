@@ -138,12 +138,12 @@ export function MorningPlanModal({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Ранковий список задач
+                План на день (кілька задач)
               </h2>
               <p className="text-xs text-slate-500">
                 Відділ:{" "}
                 <span className="font-medium text-slate-700">{dept.name}</span>{" "}
-                → колонка «Виконати»
+                → усі задачі підуть у «Виконати»
               </p>
             </div>
           </div>

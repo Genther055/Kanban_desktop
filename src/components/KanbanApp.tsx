@@ -19,6 +19,11 @@ import {
   CheckCircle2,
   Users,
   LifeBuoy,
+  Check,
+  CheckCheck,
+  Pencil,
+  CalendarClock,
+  Clock,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -31,7 +36,7 @@ import {
   TaskStatus,
   TaskWithUsers,
 } from "@/lib/types";
-import { isTodayIso } from "@/lib/time";
+import { formatTimeShort, isTodayIso } from "@/lib/time";
 import {
   AiTranscribeSingleResult,
   useAiAudioRecorder,
@@ -73,6 +78,7 @@ export function KanbanApp() {
 
   // Board UI state
   const [selectedDept, setSelectedDept] = useState<DepartmentId>("design");
+  const [viewMode, setViewMode] = useState<"board" | "sent">("board");
   const [mobileColumn, setMobileColumn] = useState<TaskStatus>("todo");
   const [onlyMine, setOnlyMine] = useState(false);
   const [dateFilter, setDateFilter] = useState<"all" | "today">("all");
@@ -433,6 +439,37 @@ export function KanbanApp() {
     return { total: members.length, online };
   }, [users, selectedDept]);
 
+  // Задачі, які поточний користувач делегував іншим колегам (у т.ч. в інші відділи)
+  const sentTasks = useMemo(() => {
+    if (!user) return [];
+    const q = search.trim().toLowerCase();
+    return tasks.filter((t) => {
+      if (t.created_by !== user.id || t.assigned_to === user.id) return false;
+      if (dateFilter === "today" && !isTodayIso(t.created_at)) return false;
+      if (
+        q &&
+        !t.title.toLowerCase().includes(q) &&
+        !t.description.toLowerCase().includes(q) &&
+        !t.assignee_name.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [tasks, user, dateFilter, search]);
+
+  const sentActiveCount = useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          user &&
+          t.created_by === user.id &&
+          t.assigned_to !== user.id &&
+          t.status !== "done"
+      ).length,
+    [tasks, user]
+  );
+
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tasks.filter((t) => {
@@ -495,7 +532,9 @@ export function KanbanApp() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="font-semibold text-base text-zinc-900 tracking-tight truncate">
-              {activeDeptInfo?.name ?? "Канбан"}
+              {viewMode === "sent"
+                ? "Від мене колегам"
+                : activeDeptInfo?.name ?? "Канбан"}
             </div>
             <div className="text-[11px] text-zinc-500 truncate">
               {user.full_name}
@@ -507,10 +546,10 @@ export function KanbanApp() {
               type="button"
               onClick={() => setShowMorningModal(true)}
               className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-500/25 text-amber-900 text-xs font-medium transition shrink-0"
-              title="Ранковий список задач"
+              title="Внести список задач на день (кілька задач)"
             >
               <Sun className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span>План</span>
+              <span>План на день</span>
             </button>
 
             <button
@@ -586,46 +625,72 @@ export function KanbanApp() {
           </div>
         </div>
 
-        {/* Department Switcher (shown if user sees more than 1 department) */}
-        {visibleDepartments.length > 1 && (
-          <div className="border-t border-white/50">
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {visibleDepartments.map((dept) => {
-                const active = selectedDept === dept.id;
-                const count = deptCounts[dept.id] || 0;
-                return (
-                  <button
-                    key={dept.id}
-                    type="button"
-                    onClick={() => setSelectedDept(dept.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
-                      active
-                        ? "bg-zinc-900 text-white shadow-sm"
-                        : "bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80"
-                    }`}
-                  >
+        {/* Department Switcher + «Від мене» delegated tasks tab */}
+        <div className="border-t border-white/50">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {visibleDepartments.map((dept) => {
+              const active = viewMode === "board" && selectedDept === dept.id;
+              const count = deptCounts[dept.id] || 0;
+              return (
+                <button
+                  key={dept.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedDept(dept.id);
+                    setViewMode("board");
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
+                    active
+                      ? "bg-zinc-900 text-white shadow-sm"
+                      : "bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80"
+                  }`}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: dept.color }}
+                  />
+                  <span>{dept.name}</span>
+                  {count > 0 && (
                     <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: dept.color }}
-                    />
-                    <span>{dept.name}</span>
-                    {count > 0 && (
-                      <span
-                        className={`text-[10px] font-semibold px-1.5 rounded-full ${
-                          active
-                            ? "bg-white/20 text-white"
-                            : "bg-zinc-900/8 text-zinc-600"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                      className={`text-[10px] font-semibold px-1.5 rounded-full ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-zinc-900/8 text-zinc-600"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setViewMode("sent")}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
+                viewMode === "sent"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "bg-blue-50/80 text-blue-800 hover:bg-blue-100/80 border border-blue-200/70"
+              }`}
+              title="Задачі, які ви призначили іншим працівникам"
+            >
+              <Send className="w-3 h-3 shrink-0" />
+              <span>Від мене</span>
+              {sentActiveCount > 0 && (
+                <span
+                  className={`text-[10px] font-semibold px-1.5 rounded-full ${
+                    viewMode === "sent"
+                      ? "bg-white/20 text-white"
+                      : "bg-blue-600/15 text-blue-800"
+                  }`}
+                >
+                  {sentActiveCount}
+                </span>
+              )}
+            </button>
           </div>
-        )}
+        </div>
       </header>
 
       {/* Install as Mobile App Banner (Android 1-tap / iOS guide) */}
@@ -660,8 +725,8 @@ export function KanbanApp() {
               isQuickProcessing
                 ? "ШІ розшифровує голос..."
                 : isQuickRecording
-                  ? "Слухаю... Говоріть, потім натисніть стоп"
-                  : "Швидко додати задачу собі..."
+                  ? "Слухаю... Продиктуйте 1 задачу і натисніть стоп"
+                  : "+ Додати 1 задачу собі (або мікрофон 🎤)"
             }
             className="flex-1 bg-transparent px-3 py-2 text-sm sm:text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
           />
@@ -798,114 +863,244 @@ export function KanbanApp() {
         </div>
       </div>
 
-      {/* Mobile Glass Column Switcher (< lg) */}
-      <div className="lg:hidden px-3 py-1.5">
-        <div className="grid grid-cols-3 gap-1 glass-surface p-1 rounded-2xl">
-          {COLUMNS.map((col) => {
-            const active = mobileColumn === col.id;
-            const count = tasksByStatus[col.id].length;
-            return (
-              <button
-                key={col.id}
-                type="button"
-                onClick={() => setMobileColumn(col.id)}
-                className={`py-2 px-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition ${
-                  active
-                    ? "bg-white text-zinc-900 shadow-sm"
-                    : "text-zinc-600"
-                }`}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${col.dotColor}`} />
-                <span className="truncate">{col.title}</span>
-                <span
-                  className={`text-[10px] font-semibold px-1.5 rounded-full ${
+      {/* Mobile Glass Column Switcher (< lg, only in board mode) */}
+      {viewMode === "board" && (
+        <div className="lg:hidden px-3 py-1.5">
+          <div className="grid grid-cols-3 gap-1 glass-surface p-1 rounded-2xl">
+            {COLUMNS.map((col) => {
+              const active = mobileColumn === col.id;
+              const count = tasksByStatus[col.id].length;
+              return (
+                <button
+                  key={col.id}
+                  type="button"
+                  onClick={() => setMobileColumn(col.id)}
+                  className={`py-2 px-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition ${
                     active
-                      ? "bg-zinc-100 text-zinc-700"
-                      : "bg-zinc-900/8 text-zinc-500"
+                      ? "bg-white text-zinc-900 shadow-sm"
+                      : "text-zinc-600"
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+                  <span className={`w-1.5 h-1.5 rounded-full ${col.dotColor}`} />
+                  <span className="truncate">{col.title}</span>
+                  <span
+                    className={`text-[10px] font-semibold px-1.5 rounded-full ${
+                      active
+                        ? "bg-zinc-100 text-zinc-700"
+                        : "bg-zinc-900/8 text-zinc-500"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main Board Area */}
       <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 flex-1">
-        {/* Mobile Single Column View */}
-        <div className="lg:hidden space-y-3 pt-2">
-          {tasksByStatus[mobileColumn].length === 0 ? (
-            <div className="glass-surface rounded-2xl p-8 text-center text-sm text-zinc-400">
-              У колонці «{COLUMNS.find((c) => c.id === mobileColumn)?.title}»
-              поки порожньо
-            </div>
-          ) : (
-            tasksByStatus[mobileColumn].map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                currentUserId={user.id}
-                onMove={handleMoveTask}
-                onOpen={(t) => setTaskModal({ mode: "edit", task: t })}
-              />
-            ))
-          )}
-        </div>
-
-        {/* Desktop 3-Column Glass Board */}
-        <div className="hidden lg:grid lg:grid-cols-3 gap-4 pt-2 items-start">
-          {COLUMNS.map((col) => {
-            const colTasks = tasksByStatus[col.id];
-            const isOver = dragOverCol === col.id;
-            return (
-              <div
-                key={col.id}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOverCol(col.id);
-                }}
-                onDragLeave={() => setDragOverCol(null)}
-                onDrop={(e) => handleDrop(e, col.id)}
-                className={`glass-surface rounded-3xl transition min-h-[65vh] flex flex-col ${
-                  isOver ? "ring-2 ring-zinc-900/25 bg-white/75" : ""
-                }`}
-              >
-                <div className="px-4 py-3.5 flex items-center justify-between border-b border-white/60">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${col.dotColor}`} />
-                    <h2 className="font-semibold text-sm text-zinc-800">
-                      {col.title}
-                    </h2>
-                  </div>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-white/80 text-zinc-600">
-                    {colTasks.length}
-                  </span>
-                </div>
-
-                <div className="p-3 space-y-3 flex-1">
-                  {colTasks.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-zinc-400 border border-dashed border-zinc-300/70 rounded-2xl">
-                      Перетягніть задачу сюди
-                    </div>
-                  ) : (
-                    colTasks.map((task) => (
-                      <TaskCard
-                        key={task.id}
-                        task={task}
-                        currentUserId={user.id}
-                        onMove={handleMoveTask}
-                        onOpen={(t) => setTaskModal({ mode: "edit", task: t })}
-                        onDragStart={handleDragStart}
-                      />
-                    ))
-                  )}
-                </div>
+        {viewMode === "sent" ? (
+          /* Single-column list of tasks delegated by current user to others */
+          <div className="max-w-3xl mx-auto pt-2 space-y-3">
+            {sentTasks.length === 0 ? (
+              <div className="glass-surface rounded-2xl p-8 text-center text-sm text-zinc-400">
+                Ви ще не призначали задач іншим працівникам.
               </div>
-            );
-          })}
-        </div>
+            ) : (
+              sentTasks.map((task) => {
+                const dept = DEPARTMENT_MAP[task.department];
+                const statusBadge =
+                  task.status === "done"
+                    ? {
+                        label: "Готово",
+                        cls: "bg-emerald-500/15 text-emerald-800",
+                      }
+                    : task.status === "in_progress"
+                      ? {
+                          label: "В роботі",
+                          cls: "bg-sky-500/15 text-sky-800",
+                        }
+                      : {
+                          label: "Виконати",
+                          cls: "bg-zinc-900/8 text-zinc-700",
+                        };
+
+                return (
+                  <div
+                    key={task.id}
+                    onClick={() => setTaskModal({ mode: "edit", task })}
+                    className="glass-card rounded-2xl p-4 cursor-pointer space-y-2 transition"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${statusBadge.cls}`}
+                        >
+                          {statusBadge.label}
+                        </span>
+                        {dept && (
+                          <span
+                            className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${dept.badgeBg} ${dept.badgeText}`}
+                          >
+                            {dept.name}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[11px] text-zinc-400">
+                        <span
+                          className={`inline-flex items-center gap-0.5 ${
+                            task.seen_at || task.status !== "todo"
+                              ? "text-sky-600 font-medium"
+                              : "text-zinc-400"
+                          }`}
+                          title={
+                            task.seen_at
+                              ? `Переглянуто: ${formatTimeShort(task.seen_at)}`
+                              : "Ще не переглянуто"
+                          }
+                        >
+                          {task.seen_at || task.status !== "todo" ? (
+                            <>
+                              <CheckCheck className="w-3.5 h-3.5" />
+                              {task.seen_at && formatTimeShort(task.seen_at)}
+                            </>
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {formatTimeShort(task.created_at)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-[15px] font-semibold text-zinc-900">
+                      {task.title}
+                    </div>
+
+                    {task.description && (
+                      <p className="text-xs text-zinc-500 line-clamp-2">
+                        {task.description}
+                      </p>
+                    )}
+
+                    <div className="pt-2 border-t border-zinc-900/5 flex items-center justify-between gap-2 flex-wrap text-xs">
+                      <div className="flex items-center gap-2 flex-wrap text-zinc-600">
+                        <span>
+                          Кому:{" "}
+                          <strong className="text-zinc-900">
+                            {task.assignee_name}
+                          </strong>
+                        </span>
+                        {task.due_at && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-indigo-700 bg-indigo-500/10 px-2 py-0.5 rounded-full">
+                            <CalendarClock className="w-3 h-3" />
+                            До {formatTimeShort(task.due_at)}
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTaskModal({ mode: "edit", task });
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 hover:bg-white border border-zinc-200/80 text-xs font-medium text-zinc-700 transition"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        Змінити
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Mobile Single Column View */}
+            <div className="lg:hidden space-y-3 pt-2">
+              {tasksByStatus[mobileColumn].length === 0 ? (
+                <div className="glass-surface rounded-2xl p-8 text-center text-sm text-zinc-400">
+                  У колонці «{COLUMNS.find((c) => c.id === mobileColumn)?.title}»
+                  поки порожньо
+                </div>
+              ) : (
+                tasksByStatus[mobileColumn].map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    currentUserId={user.id}
+                    onMove={handleMoveTask}
+                    onOpen={(t) => setTaskModal({ mode: "edit", task: t })}
+                  />
+                ))
+              )}
+            </div>
+
+            {/* Desktop 3-Column Glass Board */}
+            <div className="hidden lg:grid lg:grid-cols-3 gap-4 pt-2 items-start">
+              {COLUMNS.map((col) => {
+                const colTasks = tasksByStatus[col.id];
+                const isOver = dragOverCol === col.id;
+                return (
+                  <div
+                    key={col.id}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverCol(col.id);
+                    }}
+                    onDragLeave={() => setDragOverCol(null)}
+                    onDrop={(e) => handleDrop(e, col.id)}
+                    className={`glass-surface rounded-3xl transition min-h-[65vh] flex flex-col ${
+                      isOver ? "ring-2 ring-zinc-900/25 bg-white/75" : ""
+                    }`}
+                  >
+                    <div className="px-4 py-3.5 flex items-center justify-between border-b border-white/60">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-2 h-2 rounded-full ${col.dotColor}`}
+                        />
+                        <h2 className="font-semibold text-sm text-zinc-800">
+                          {col.title}
+                        </h2>
+                      </div>
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-white/80 text-zinc-600">
+                        {colTasks.length}
+                      </span>
+                    </div>
+
+                    <div className="p-3 space-y-3 flex-1">
+                      {colTasks.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-zinc-400 border border-dashed border-zinc-300/70 rounded-2xl">
+                          Перетягніть задачу сюди
+                        </div>
+                      ) : (
+                        colTasks.map((task) => (
+                          <TaskCard
+                            key={task.id}
+                            task={task}
+                            currentUserId={user.id}
+                            onMove={handleMoveTask}
+                            onOpen={(t) =>
+                              setTaskModal({ mode: "edit", task: t })
+                            }
+                            onDragStart={handleDragStart}
+                          />
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </main>
 
       {/* Mobile Floating Glass Action Button */}

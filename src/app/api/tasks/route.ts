@@ -30,7 +30,9 @@ export async function GET(request: Request) {
       allowedDepts.add(current.secondary_department);
     }
 
-    const tasks = allTasks.filter((t) => allowedDepts.has(t.department));
+    const tasks = allTasks.filter(
+      (t) => allowedDepts.has(t.department) || t.created_by === current.id
+    );
     return NextResponse.json({ tasks });
   } catch (err) {
     console.error("GET /api/tasks error:", err);

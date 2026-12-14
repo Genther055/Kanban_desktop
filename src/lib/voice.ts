@@ -49,9 +49,80 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-function isIosDevice(): boolean {
+function isMobileDevice(): boolean {
   if (typeof navigator === "undefined") return false;
-  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return /iphone|ipad|ipod|android/i.test(navigator.userAgent);
+}
+
+/**
+ * Прибирає дублювання слів/фраз, яке часто видає Android Chrome SpeechRecognition
+ * (напр. "порізати порізати папір" або "прибрати місце прибрати місце").
+ */
+function deduplicateAndroidSpeech(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return words.join(" ");
+
+  // 1. Прибираємо підряд повторені окремі слова ("папір папір")
+  const dedupWords: string[] = [];
+  for (const w of words) {
+    const prev = dedupWords[dedupWords.length - 1];
+    if (!prev || prev.toLowerCase() !== w.toLowerCase()) {
+      dedupWords.push(w);
+    }
+  }
+
+  // 2. Прибираємо повторені 2-4 словесні фрази підряд ("зробити макет зробити макет")
+  const result = [...dedupWords];
+  for (let phraseLen = 4; phraseLen >= 2; phraseLen--) {
+    let i = 0;
+    while (i + phraseLen * 2 <= result.length) {
+      const a = result
+        .slice(i, i + phraseLen)
+        .join(" ")
+        .toLowerCase();
+      const b = result
+        .slice(i + phraseLen, i + phraseLen * 2)
+        .join(" ")
+        .toLowerCase();
+      if (a === b) {
+        result.splice(i + phraseLen, phraseLen);
+      } else {
+        i++;
+      }
+    }
+  }
+
+  return result.join(" ");
+}
+
+/**
+ * Безпечно склеює масив фрагментів від Android/iOS, де наступний фрагмент
+ * іноді повторює початок попереднього (cumulative Android Chrome bug).
+ */
+function mergeCumulativePieces(pieces: string[]): string {
+  let acc = "";
+  for (const raw of pieces) {
+    const piece = raw.trim();
+    if (!piece) continue;
+    if (!acc) {
+      acc = piece;
+      continue;
+    }
+    const accLower = acc.toLowerCase();
+    const pieceLower = piece.toLowerCase();
+
+    // Якщо новий фрагмент повністю включає попередній — замінюємо
+    if (pieceLower.startsWith(accLower)) {
+      acc = piece;
+      continue;
+    }
+    // Якщо попередній вже закінчується цим фрагментом — пропускаємо дубль
+    if (accLower.endsWith(pieceLower)) {
+      continue;
+    }
+    acc = `${acc} ${piece}`;
+  }
+  return deduplicateAndroidSpeech(acc);
 }
 
 const GREETING_AND_FILLER_PREFIXES = [
@@ -66,7 +137,7 @@ const IGNORE_ONLY_PHRASES =
   /^(?:доброго\s+ранку|добрий\s+ранок|добрий\s+день|привіт|всім\s+привіт|вітаю|дякую|спасибі|все|це\s+все|на\s+цьому\s+все|поки\s+що\s+все|ось\s+так|яксь\s+так)[.!,\s]*$/i;
 
 function stripSpokenFluff(text: string): string {
-  let s = text.trim();
+  let s = deduplicateAndroidSpeech(text);
   let prev = "";
   while (s !== prev) {
     prev = s;
@@ -82,7 +153,7 @@ function stripSpokenFluff(text: string): string {
  * автоматично прибираючи привітання («Доброго ранку»), вступи («для початку потрібно») та слова-паразити.
  */
 export function splitVoiceToTasks(rawText: string): string[] {
-  const cleaned = rawText.trim();
+  const cleaned = deduplicateAndroidSpeech(rawText);
   if (!cleaned) return [];
 
   const normalized = cleaned
@@ -120,7 +191,7 @@ export function splitVoiceToTasks(rawText: string): string[] {
 export interface UseVoiceOptions {
   /** Якщо true — запис автоматично перезапускається після пауз, поки користувач сам не натисне «Стоп» */
   keepAlive?: boolean;
-  /** Викликається, коли зафіксовано завершений фрагмент (ніколи не губить interim при зупинці!) */
+  /** Викликається, коли зафіксовано завершений фрагмент (без дублів на Android та iOS!) */
   onCommit?: (committedText: string) => void;
 }
 
@@ -135,9 +206,9 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
   const wantListeningRef = useRef(false);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Зберігаємо весь текст поточної сесії розпізнавання, щоб iOS Safari не ковтав слова
-  const sessionCommittedLenRef = useRef(0);
-  const sessionLatestTextRef = useRef("");
+  // Зберігаємо стан поточної сесії, щоб не дублювати на Android і не губити на iOS
+  const sessionCommittedRef = useRef("");
+  const sessionLatestRef = useRef("");
   const onCommitRef = useRef(onCommit);
 
   useEffect(() => {
@@ -157,70 +228,101 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
     };
   }, []);
 
-  const flushSessionRemainder = useCallback(() => {
-    const full = sessionLatestTextRef.current.trim();
-    const already = sessionCommittedLenRef.current;
-    if (full.length > already) {
-      const remainder = full.slice(already).trim();
-      if (remainder) {
-        onCommitRef.current?.(remainder);
-      }
-      sessionCommittedLenRef.current = full.length;
+  const commitIfNew = useCallback((candidate: string) => {
+    const clean = deduplicateAndroidSpeech(candidate);
+    if (!clean) return;
+    const committed = sessionCommittedRef.current;
+
+    if (!committed) {
+      sessionCommittedRef.current = clean;
+      onCommitRef.current?.(clean);
+      return;
     }
-    sessionLatestTextRef.current = "";
-    sessionCommittedLenRef.current = 0;
+
+    const committedLower = committed.toLowerCase();
+    const cleanLower = clean.toLowerCase();
+
+    if (cleanLower === committedLower || committedLower.endsWith(cleanLower)) {
+      return;
+    }
+
+    if (cleanLower.startsWith(committedLower)) {
+      const delta = deduplicateAndroidSpeech(
+        clean.slice(committed.length).trim()
+      );
+      if (delta) {
+        sessionCommittedRef.current = clean;
+        onCommitRef.current?.(delta);
+      }
+      return;
+    }
+
+    sessionCommittedRef.current = `${committed} ${clean}`.trim();
+    onCommitRef.current?.(clean);
   }, []);
+
+  const flushSessionRemainder = useCallback(() => {
+    if (sessionLatestRef.current) {
+      commitIfNew(sessionLatestRef.current);
+    }
+    sessionLatestRef.current = "";
+    sessionCommittedRef.current = "";
+  }, [commitIfNew]);
 
   const launchSession = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       setError(
-        "Голосовий ввід не підтримується в цьому браузері. Спробуйте Safari (iPhone) або Chrome (Android)."
+        "Голосовий ввід не підтримується в цьому браузері. Спробуйте Chrome (Android) або Safari (iPhone)."
       );
       wantListeningRef.current = false;
       setListening(false);
       return;
     }
 
-    sessionCommittedLenRef.current = 0;
-    sessionLatestTextRef.current = "";
+    sessionCommittedRef.current = "";
+    sessionLatestRef.current = "";
 
     const rec = new Ctor();
     rec.lang = "uk-UA";
-    // На iOS Safari continuous=false + наш авто-рестарт працює значно стабільніше й не ковтає слова!
-    rec.continuous = !isIosDevice();
+    // На Android і iOS continuous=false + наш авто-рестарт повністю прибирає дублювання слів!
+    rec.continuous = !isMobileDevice();
     rec.interimResults = true;
     rec.maxAlternatives = 1;
 
     rec.onresult = (event) => {
-      let finalJoined = "";
-      let interimJoined = "";
+      const finalPieces: string[] = [];
+      const interimPieces: string[] = [];
 
       for (let i = 0; i < event.results.length; i++) {
         const res = event.results[i];
         const piece = res[0]?.transcript?.trim() || "";
         if (!piece) continue;
         if (res.isFinal) {
-          finalJoined += (finalJoined ? " " : "") + piece;
+          finalPieces.push(piece);
         } else {
-          interimJoined += (interimJoined ? " " : "") + piece;
+          interimPieces.push(piece);
         }
       }
 
-      const fullNow = [finalJoined, interimJoined].filter(Boolean).join(" ").trim();
-      sessionLatestTextRef.current = fullNow;
+      const finalMerged = mergeCumulativePieces(finalPieces);
+      const fullMerged = mergeCumulativePieces([
+        ...finalPieces,
+        ...interimPieces,
+      ]);
+      sessionLatestRef.current = fullMerged;
 
-      // Якщо з'явилась нова фіналізована частина — одразу віддаємо її
-      if (finalJoined.length > sessionCommittedLenRef.current) {
-        const delta = finalJoined.slice(sessionCommittedLenRef.current).trim();
-        if (delta) {
-          onCommitRef.current?.(delta);
-        }
-        sessionCommittedLenRef.current = finalJoined.length;
+      // На мобільних (continuous=false) фіксуємо фінальний результат чисто при onend,
+      // щоб Android Chrome не дублював проміжні фіналізації; на ПК фіксуємо одразу.
+      if (!isMobileDevice() && finalMerged) {
+        commitIfNew(finalMerged);
       }
 
-      // Показуємо користувачу поточний незафіксований хвіст у реальному часі
-      const preview = fullNow.slice(sessionCommittedLenRef.current).trim();
+      const committed = sessionCommittedRef.current;
+      const preview =
+        committed && fullMerged.toLowerCase().startsWith(committed.toLowerCase())
+          ? fullMerged.slice(committed.length).trim()
+          : fullMerged;
       setInterimText(preview);
     };
 
@@ -234,14 +336,13 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
         wantListeningRef.current = false;
         setListening(false);
       } else if (e.error === "no-speech") {
-        // Тиша — не зупиняємо, якщо користувач ще тримає запис увімкненим
+        // Тиша — не зупиняємо, якщо запис ще активний
       } else if (e.error !== "aborted") {
         setError(`Помилка мікрофона: ${e.error}`);
       }
     };
 
     rec.onend = () => {
-      // КРИТИЧНО ДЛЯ iPHONE: ніколи не губимо слова, які залишились в interim!
       flushSessionRemainder();
       setInterimText("");
 
@@ -250,7 +351,7 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
           if (wantListeningRef.current) {
             launchSession();
           }
-        }, 120);
+        }, 160);
       } else {
         wantListeningRef.current = false;
         setListening(false);
@@ -262,14 +363,13 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
       rec.start();
       setListening(true);
     } catch {
-      // Якщо браузер ще завершує попередню сесію — спробуємо через 250мс
       if (wantListeningRef.current) {
         restartTimerRef.current = setTimeout(() => {
           if (wantListeningRef.current) launchSession();
         }, 250);
       }
     }
-  }, [flushSessionRemainder, keepAlive]);
+  }, [commitIfNew, flushSessionRemainder, keepAlive]);
 
   const stop = useCallback(() => {
     wantListeningRef.current = false;
@@ -282,7 +382,6 @@ export function useVoiceRecognition(options: UseVoiceOptions = {}) {
     } catch {
       // ignore
     }
-    // Про всяк випадок дозбираємо залишок, якщо onend не встиг
     flushSessionRemainder();
     setListening(false);
     setInterimText("");
@@ -372,7 +471,10 @@ export function useAiAudioRecorder(options: UseAiVoiceOptions) {
   }, [stopStream]);
 
   const stop = useCallback(() => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== "inactive"
+    ) {
       mediaRecorderRef.current.stop();
     }
     setRecording(false);
@@ -380,7 +482,10 @@ export function useAiAudioRecorder(options: UseAiVoiceOptions) {
 
   const start = useCallback(async () => {
     setError(null);
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
       setError("Браузер не підтримує запис мікрофона.");
       return;
     }
