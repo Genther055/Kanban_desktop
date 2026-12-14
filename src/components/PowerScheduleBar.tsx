@@ -78,7 +78,10 @@ export function PowerScheduleBar() {
       : "Світло є до кінця доби";
 
   return (
-    <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2.5">
+    <div
+      data-tour="power-bar"
+      className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2.5"
+    >
       <div className="glass-surface rounded-2xl overflow-hidden">
         {/* Compact clickable bar */}
         <button

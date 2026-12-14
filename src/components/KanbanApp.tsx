@@ -610,6 +610,7 @@ export function KanbanApp() {
           <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
             <button
               type="button"
+              data-tour="morning-plan"
               onClick={() => setShowMorningModal(true)}
               className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-500/25 text-amber-900 text-xs font-medium transition shrink-0"
               title="Внести список задач на день (кілька задач)"
@@ -620,6 +621,7 @@ export function KanbanApp() {
 
             <button
               type="button"
+              data-tour="create-task-desktop"
               onClick={() => setTaskModal({ mode: "create" })}
               className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm shrink-0"
             >
@@ -629,6 +631,7 @@ export function KanbanApp() {
 
             <button
               type="button"
+              data-tour="activity-log"
               onClick={() => setShowActivityLog(true)}
               className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Журнал активності"
@@ -638,6 +641,7 @@ export function KanbanApp() {
 
             <button
               type="button"
+              data-tour="notifications"
               onClick={() => setShowNotifications(true)}
               className="relative p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Сповіщення"
@@ -654,6 +658,7 @@ export function KanbanApp() {
               <>
                 <button
                   type="button"
+                  data-tour="admin-analytics"
                   onClick={() => setShowAnalytics(true)}
                   className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
                   title="Статистика команди"
@@ -662,6 +667,7 @@ export function KanbanApp() {
                 </button>
                 <button
                   type="button"
+                  data-tour="admin-panel"
                   onClick={() => setShowAdminModal(true)}
                   className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
                   title="Працівники та коди"
@@ -673,6 +679,7 @@ export function KanbanApp() {
 
             <button
               type="button"
+              data-tour="support"
               onClick={() => setShowSupport(true)}
               className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Технічна підтримка"
@@ -682,6 +689,7 @@ export function KanbanApp() {
 
             <button
               type="button"
+              data-tour="profile"
               onClick={() => setShowProfileModal(true)}
               className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
               title="Профіль"
@@ -692,7 +700,7 @@ export function KanbanApp() {
         </div>
 
         {/* Department Switcher + «Від мене» delegated tasks tab */}
-        <div className="border-t border-white/50">
+        <div data-tour="dept-tabs" className="border-t border-white/50">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {visibleDepartments.map((dept) => {
               const active = viewMode === "board" && selectedDept === dept.id;
@@ -789,6 +797,7 @@ export function KanbanApp() {
       <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">
         {viewMode === "board" && (
           <form
+            data-tour="quick-add"
             onSubmit={handleQuickAdd}
             className="glass-surface rounded-2xl p-1.5 flex items-center gap-1.5"
           >
@@ -852,7 +861,10 @@ export function KanbanApp() {
         )}
 
         {/* Subtle Filter Chips */}
-        <div className="flex items-center justify-between gap-2">
+        <div
+          data-tour="filters"
+          className="flex items-center justify-between gap-2"
+        >
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -961,7 +973,7 @@ export function KanbanApp() {
 
       {/* Mobile Glass Column Switcher (< lg, only in board mode) */}
       {viewMode === "board" && (
-        <div className="lg:hidden px-3 py-1.5">
+        <div data-tour="columns-mobile" className="lg:hidden px-3 py-1.5">
           <div className="grid grid-cols-3 gap-1 glass-surface p-1 rounded-2xl">
             {COLUMNS.map((col) => {
               const active = mobileColumn === col.id;
@@ -1151,7 +1163,10 @@ export function KanbanApp() {
             </div>
 
             {/* Desktop 3-Column Glass Board */}
-            <div className="hidden lg:grid lg:grid-cols-3 gap-4 pt-2 items-start">
+            <div
+              data-tour="columns-desktop"
+              className="hidden lg:grid lg:grid-cols-3 gap-4 pt-2 items-start"
+            >
               {COLUMNS.map((col) => {
                 const colTasks = tasksByStatus[col.id];
                 const isOver = dragOverCol === col.id;
@@ -1214,6 +1229,7 @@ export function KanbanApp() {
       <div className="lg:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2">
         <button
           type="button"
+          data-tour="create-task-mobile"
           onClick={() => setTaskModal({ mode: "create" })}
           className="inline-flex items-center gap-2 px-4 py-3.5 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-[0.97] text-white font-medium text-sm shadow-xl shadow-zinc-900/25 transition"
         >
@@ -1331,7 +1347,10 @@ export function KanbanApp() {
         <GuideModal
           onClose={() => setShowGuide(false)}
           onOpenSupport={() => setShowSupport(true)}
-          onStartOnboarding={() => setShowOnboarding(true)}
+          onStartOnboarding={() => {
+            setViewMode("board");
+            setShowOnboarding(true);
+          }}
         />
       )}
 
