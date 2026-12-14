@@ -38,8 +38,8 @@ export function TaskCard({
     task.status === "in_progress"
       ? `Активність: ${formatDuration(task.started_at || task.created_at)}`
       : task.status === "done"
-        ? `Активність: ${formatDuration(task.started_at || task.created_at, task.completed_at)}`
-        : `Очікує: ${formatDuration(task.created_at)}`;
+        ? `Час виконання: ${formatDuration(task.started_at || task.created_at, task.completed_at)}`
+        : `Створено ${formatDuration(task.created_at)} тому`;
 
   const activityTone =
     task.status === "in_progress"
@@ -225,24 +225,41 @@ export function TaskCard({
 
       {/* Bottom time & activity strip */}
       <div className="mt-3 pt-2.5 border-t border-zinc-900/5 space-y-1.5">
-        {(task.started_at || task.completed_at) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500">
+        {task.status === "in_progress" && task.started_at && (
+          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-zinc-500">
             <ArrowRightLeft className="w-3 h-3 text-zinc-400 shrink-0" />
+            <span>
+              Взято в роботу:{" "}
+              <strong className="font-medium text-zinc-700">
+                {formatTimeShort(task.started_at)}
+              </strong>
+            </span>
+          </div>
+        )}
+
+        {task.status === "done" && (
+          <div className="space-y-0.5 text-[11px] text-zinc-500 px-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span>Задачу створено</span>
+              <strong className="font-medium text-zinc-700">
+                {formatTimeShort(task.created_at)}
+              </strong>
+            </div>
             {task.started_at && (
-              <span>
-                В роботу:{" "}
+              <div className="flex items-center justify-between gap-2">
+                <span>Взято в роботу</span>
                 <strong className="font-medium text-zinc-700">
                   {formatTimeShort(task.started_at)}
                 </strong>
-              </span>
+              </div>
             )}
             {task.completed_at && (
-              <span>
-                Готово:{" "}
+              <div className="flex items-center justify-between gap-2">
+                <span>Задача готова</span>
                 <strong className="font-medium text-emerald-700">
                   {formatTimeShort(task.completed_at)}
                 </strong>
-              </span>
+              </div>
             )}
           </div>
         )}
