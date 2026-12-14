@@ -50,6 +50,7 @@ import { AnalyticsModal } from "./AnalyticsModal";
 import { PushPromptBanner } from "./PushPromptBanner";
 import { isUserOnline, TeamPresenceModal } from "./TeamPresenceModal";
 import { SupportModal } from "./SupportModal";
+import { PowerScheduleBar } from "./PowerScheduleBar";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -635,6 +636,9 @@ export function KanbanApp() {
         vapidPublicKey={vapidPublicKey}
         onEnabled={(msg) => showToast(msg)}
       />
+
+      {/* Power Outage Schedule Bar (Вінниця · Черга 6.2) */}
+      <PowerScheduleBar />
 
       {/* Effortless Inline Quick-Add + Compact Filter Row */}
       <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">
