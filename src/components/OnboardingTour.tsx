@@ -14,13 +14,19 @@ import {
   CheckCircle2,
   Clock,
   Timer,
+  Loader2,
 } from "lucide-react";
 import { DEPARTMENT_MAP, SafeUser } from "@/lib/types";
-import { useVoiceRecognition } from "@/lib/voice";
+import {
+  AiTranscribeSingleResult,
+  useAiAudioRecorder,
+  useVoiceRecognition,
+} from "@/lib/voice";
 
 interface OnboardingTourProps {
   user: SafeUser;
   vapidPublicKey: string | null;
+  aiVoiceEnabled?: boolean;
   largeMode: boolean;
   onToggleLargeMode: (enabled: boolean) => void;
   onComplete: () => void;
@@ -82,6 +88,7 @@ function findVisibleTarget(selectors?: string[]): HTMLElement | null {
 export function OnboardingTour({
   user,
   vapidPublicKey,
+  aiVoiceEnabled = false,
   largeMode,
   onToggleLargeMode,
   onComplete,
@@ -269,10 +276,27 @@ export function OnboardingTour({
     );
   }, []);
 
+  const handleAiPracticeResult = useCallback(
+    (res: AiTranscribeSingleResult) => {
+      if (res.title) setPracticeInput(res.title);
+    },
+    []
+  );
+
   const voice = useVoiceRecognition({
     keepAlive: true,
     onCommit: handleVoiceCommit,
   });
+
+  const aiVoice = useAiAudioRecorder({
+    mode: "single",
+    onSingleResult: handleAiPracticeResult,
+  });
+
+  const isPracticeRecording = aiVoiceEnabled
+    ? aiVoice.recording
+    : voice.listening;
+  const isPracticeProcessing = aiVoiceEnabled && aiVoice.processing;
 
   const measureTarget = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -321,6 +345,7 @@ export function OnboardingTour({
       .join(" ")
       .trim();
     if (voice.listening) voice.stop();
+    if (aiVoice.recording) aiVoice.stop();
     if (!combined) return;
     setPracticeTitle(combined);
     setPracticePhase("todo");
@@ -544,14 +569,19 @@ export function OnboardingTour({
                     />
                     <button
                       type="button"
-                      onClick={voice.toggle}
+                      disabled={isPracticeProcessing}
+                      onClick={() =>
+                        aiVoiceEnabled ? aiVoice.toggle() : voice.toggle()
+                      }
                       className={`p-2.5 rounded-xl transition shrink-0 ${
-                        voice.listening
+                        isPracticeRecording
                           ? "bg-rose-600 text-white animate-pulse"
                           : "bg-zinc-100 hover:bg-zinc-200 text-zinc-700"
                       }`}
                     >
-                      {voice.listening ? (
+                      {isPracticeProcessing ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : isPracticeRecording ? (
                         <MicOff className="w-4 h-4" />
                       ) : (
                         <Mic className="w-4 h-4" />

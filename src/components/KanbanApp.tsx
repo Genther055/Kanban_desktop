@@ -249,11 +249,12 @@ export function KanbanApp() {
     window.location.reload();
   }, []);
 
-  // Завантажуємо обов'язковий онбординг для кожного нового працівника при першому вході
+  // Обов'язковий онбординг v2 (живий гід по кнопках) для ВСІХ користувачів при вході
   useEffect(() => {
     if (!user || typeof window === "undefined") return;
-    const doneKey = `kanban_onboarding_done_${user.id}`;
+    const doneKey = `kanban_onboarding_v2_done_${user.id}`;
     if (localStorage.getItem(doneKey) !== "1") {
+      setViewMode("board");
       setShowOnboarding(true);
     }
   }, [user]);
@@ -1358,10 +1359,11 @@ export function KanbanApp() {
         <OnboardingTour
           user={user}
           vapidPublicKey={vapidPublicKey}
+          aiVoiceEnabled={aiVoiceEnabled}
           largeMode={largeMode}
           onToggleLargeMode={handleToggleLargeMode}
           onComplete={() => {
-            localStorage.setItem(`kanban_onboarding_done_${user.id}`, "1");
+            localStorage.setItem(`kanban_onboarding_v2_done_${user.id}`, "1");
             setShowOnboarding(false);
             showToast("Навчання завершено! Гарної роботи!");
           }}
