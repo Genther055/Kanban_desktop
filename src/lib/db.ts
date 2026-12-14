@@ -57,6 +57,7 @@ export interface CreateTaskInput {
   created_by: string;
   assigned_to: string;
   source_task_id?: string | null;
+  due_at?: string | null;
 }
 
 export interface UpdateTaskInput {
@@ -66,6 +67,7 @@ export interface UpdateTaskInput {
   status?: TaskStatus;
   priority?: TaskPriority;
   assigned_to?: string;
+  due_at?: string | null;
   started_at?: string | null;
   completed_at?: string | null;
 }
@@ -520,6 +522,7 @@ export const db = {
         created_by: i.created_by,
         assigned_to: i.assigned_to,
         source_task_id: i.source_task_id ?? null,
+        ...(i.due_at ? { due_at: i.due_at } : {}),
         created_at: now,
         updated_at: now,
       }));
@@ -542,6 +545,7 @@ export const db = {
       assigned_to: i.assigned_to,
       source_task_id: i.source_task_id ?? null,
       created_at: now,
+      due_at: i.due_at ?? null,
       seen_at: i.created_by === i.assigned_to ? now : null,
       started_at: null,
       completed_at: null,

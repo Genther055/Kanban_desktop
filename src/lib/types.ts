@@ -177,6 +177,7 @@ export interface TaskRecord {
   assigned_to: string;
   source_task_id: string | null;
   created_at: string;
+  due_at?: string | null;
   seen_at?: string | null;
   started_at: string | null;
   completed_at: string | null;

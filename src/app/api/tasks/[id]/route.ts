@@ -53,6 +53,14 @@ export async function PATCH(
     if (body.priority === "normal" || body.priority === "urgent") {
       updates.priority = body.priority;
     }
+    if (body.due_at === null || body.due_at === "") {
+      updates.due_at = null;
+    } else if (typeof body.due_at === "string" && body.due_at.trim()) {
+      const parsedDue = new Date(body.due_at);
+      if (!Number.isNaN(parsedDue.getTime())) {
+        updates.due_at = parsedDue.toISOString();
+      }
+    }
 
     let assigneeChanged = false;
     if (
@@ -163,6 +171,22 @@ export async function PATCH(
       const oldPrio = existing.priority === "urgent" ? "Термінова" : "Звичайна";
       const newPrio = updates.priority === "urgent" ? "Термінова" : "Звичайна";
       changeParts.push(`Пріоритет: ${oldPrio} → ${newPrio}`);
+    }
+    if (
+      updates.due_at !== undefined &&
+      existing.due_at &&
+      updates.due_at !== existing.due_at
+    ) {
+      const fmt = (iso: string | null) =>
+        iso
+          ? new Date(iso).toLocaleString("uk-UA", {
+              day: "2-digit",
+              month: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "прибрано";
+      changeParts.push(`Дедлайн: ${fmt(existing.due_at)} → ${fmt(updates.due_at)}`);
     }
 
     if (changeParts.length > 0) {

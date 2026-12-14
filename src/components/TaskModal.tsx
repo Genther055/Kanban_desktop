@@ -10,6 +10,7 @@ import {
   Mic,
   MicOff,
   Loader2,
+  CalendarClock,
 } from "lucide-react";
 import {
   DEPARTMENTS,
@@ -37,6 +38,21 @@ interface TaskModalProps {
   aiVoiceEnabled?: boolean;
   onClose: () => void;
   onSaved: () => void;
+}
+
+function toLocalDateTimeInput(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function makePresetDateTime(daysOffset: number, hour: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  d.setHours(hour, 0, 0, 0);
+  return toLocalDateTimeInput(d.toISOString());
 }
 
 export function TaskModal({
@@ -80,6 +96,9 @@ export function TaskModal({
   );
   const [status, setStatus] = useState<TaskStatus>(
     mode === "edit" && task ? task.status : "todo"
+  );
+  const [dueAtInput, setDueAtInput] = useState<string>(
+    mode === "edit" && task ? toLocalDateTimeInput(task.due_at) : ""
   );
   const [voiceTarget, setVoiceTarget] = useState<"title" | "description">(
     "title"
@@ -214,6 +233,7 @@ export function TaskModal({
           department,
           assigned_to: assignedTo,
           priority,
+          due_at: dueAtInput ? new Date(dueAtInput).toISOString() : null,
           ...(mode === "edit" ? { status } : {}),
           ...(mode === "handoff" && handoffSource
             ? { source_task_id: handoffSource.id }
@@ -442,6 +462,47 @@ export function TaskModal({
             </div>
           </div>
 
+          {/* Optional Deadline */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                <CalendarClock className="w-4 h-4 text-slate-500" />
+                Дедлайн (якщо потрібно)
+              </label>
+              <div className="flex items-center gap-1 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setDueAtInput(makePresetDateTime(0, 17))}
+                  className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition"
+                >
+                  Сьогодні 17:00
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDueAtInput(makePresetDateTime(1, 12))}
+                  className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition"
+                >
+                  Завтра 12:00
+                </button>
+                {dueAtInput && (
+                  <button
+                    type="button"
+                    onClick={() => setDueAtInput("")}
+                    className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-medium text-rose-600 transition"
+                  >
+                    Прибрати
+                  </button>
+                )}
+              </div>
+            </div>
+            <input
+              type="datetime-local"
+              value={dueAtInput}
+              onChange={(e) => setDueAtInput(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
           {/* Priority & Status */}
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -501,6 +562,14 @@ export function TaskModal({
                 <span className="text-slate-400">Створено:</span>{" "}
                 {formatFullDateTime(task.created_at)}
               </div>
+              {task.due_at && (
+                <div>
+                  <span className="text-slate-400">Дедлайн:</span>{" "}
+                  <span className="font-medium text-slate-800">
+                    {formatFullDateTime(task.due_at)}
+                  </span>
+                </div>
+              )}
               {task.created_by !== task.assigned_to && (
                 <div>
                   <span className="text-slate-400">Переглянуто виконавцем:</span>{" "}

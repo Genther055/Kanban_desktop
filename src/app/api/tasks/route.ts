@@ -138,6 +138,11 @@ export async function POST(request: Request) {
       if (assignee) department = assignee.department;
     }
 
+    const dueAt =
+      typeof body?.due_at === "string" && body.due_at.trim()
+        ? new Date(body.due_at).toISOString()
+        : null;
+
     const [created] = await db.createTasks([
       {
         title,
@@ -147,6 +152,7 @@ export async function POST(request: Request) {
         created_by: current.id,
         assigned_to: assignedTo,
         source_task_id: body?.source_task_id || null,
+        due_at: dueAt,
       },
     ]);
 

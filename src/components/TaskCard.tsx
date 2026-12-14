@@ -10,6 +10,7 @@ import {
   Flame,
   Timer,
   ArrowRightLeft,
+  CalendarClock,
 } from "lucide-react";
 import { DEPARTMENT_MAP, TaskStatus, TaskWithUsers } from "@/lib/types";
 import { formatDuration, formatTimeShort } from "@/lib/time";
@@ -46,6 +47,35 @@ export function TaskCard({
       : task.status === "done"
         ? "bg-emerald-500/10 text-emerald-800"
         : "bg-zinc-900/5 text-zinc-600";
+
+  const dueInfo = (() => {
+    if (!task.due_at) return null;
+    const dueMs = new Date(task.due_at).getTime();
+    const diffMs = dueMs - Date.now();
+    const formatted = formatTimeShort(task.due_at);
+    if (task.status === "done") {
+      return {
+        label: `Дедлайн: ${formatted}`,
+        cls: "bg-zinc-900/5 text-zinc-500",
+      };
+    }
+    if (diffMs < 0) {
+      return {
+        label: `Прострочено · ${formatted}`,
+        cls: "bg-rose-500/15 text-rose-700 font-semibold",
+      };
+    }
+    if (diffMs <= 3 * 3600_000) {
+      return {
+        label: `До ${formatted}`,
+        cls: "bg-amber-500/15 text-amber-800 font-semibold",
+      };
+    }
+    return {
+      label: `До ${formatted}`,
+      cls: "bg-indigo-500/10 text-indigo-800 font-medium",
+    };
+  })();
 
   return (
     <div
@@ -86,6 +116,17 @@ export function TaskCard({
         <p className="text-xs text-zinc-500 mt-1 line-clamp-2 leading-relaxed">
           {task.description}
         </p>
+      )}
+
+      {dueInfo && (
+        <div className="mt-2">
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full ${dueInfo.cls}`}
+          >
+            <CalendarClock className="w-3 h-3 shrink-0" />
+            {dueInfo.label}
+          </span>
+        </div>
       )}
 
       {/* Author note + read receipt (✓ / ✓✓) for tasks assigned by others */}
