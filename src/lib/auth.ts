@@ -100,11 +100,12 @@ export async function createSessionCookie(userId: string): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: isSecure ? "none" : "lax",
     secure: isSecure,
+    ...(isSecure ? { partitioned: true } : {}),
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
-  });
+  } as Parameters<typeof cookieStore.set>[2]);
 }
 
 export async function clearSessionCookie(): Promise<void> {
@@ -114,11 +115,12 @@ export async function clearSessionCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: isSecure ? "none" : "lax",
     secure: isSecure,
+    ...(isSecure ? { partitioned: true } : {}),
     path: "/",
     maxAge: 0,
-  });
+  } as Parameters<typeof cookieStore.set>[2]);
 }
 
 export async function getCurrentUser(): Promise<SafeUser | null> {
