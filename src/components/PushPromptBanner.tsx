@@ -85,7 +85,7 @@ export function PushPromptBanner({
       const ok = await subscribeBrowserToPush(vapidPublicKey);
       if (ok) {
         setVisible(false);
-        onEnabled("Сповіщення на цьому телефоні увімкнено!");
+        onEnabled("Сповіщення на цьому пристрої увімкнено!");
       } else {
         setError("Не вдалося зберегти підписку, спробуйте ще раз.");
       }

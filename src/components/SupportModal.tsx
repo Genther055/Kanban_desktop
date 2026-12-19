@@ -255,7 +255,7 @@ export function SupportModal({
               <div className="p-4 rounded-2xl bg-white/85 border border-white space-y-2">
                 <div className="font-bold text-zinc-900 flex items-center gap-2">
                   <Smartphone className="w-4 h-4 text-zinc-700 shrink-0" />
-                  1. Вхід і зручний вигляд на телефоні
+                  1. Вхід і зручний вигляд на пристрої
                 </div>
                 <ul className="text-xs space-y-1.5 text-zinc-600 list-disc pl-4">
                   <li>
@@ -386,12 +386,12 @@ export function SupportModal({
               <div className="p-4 rounded-2xl bg-white/85 border border-white space-y-2">
                 <div className="font-bold text-zinc-900 flex items-center gap-2">
                   <Bell className="w-4 h-4 text-blue-600 shrink-0" />
-                  6. Сповіщення на телефон
+                  6. Сповіщення на пристрій
                 </div>
                 <p className="text-xs text-zinc-600">
-                  Щоб одразу бачити на екрані телефону, коли вам дали нову
+                  Щоб одразу бачити на екрані пристрою, коли вам дали нову
                   задачу: відкрийте <b>Профіль (👤)</b> → натисніть{" "}
-                  <b>«Увімкнути на цьому телефоні»</b> → <b>«Дозволити»</b>.
+                  <b>«Увімкнути на цьому пристрої»</b> → <b>«Дозволити»</b>.
                   Натисніть <b>«Тест сповіщення»</b>, щоб перевірити, що все
                   працює.
                 </p>

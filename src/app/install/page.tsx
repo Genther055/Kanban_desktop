@@ -189,7 +189,7 @@ export default function InstallPage() {
           <div className="p-5 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-center space-y-3 print:hidden">
             <div className="inline-flex items-center gap-2 font-semibold text-base">
               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              Додаток вже на вашому телефоні!
+              Додаток вже на вашому пристрої!
             </div>
             <div>
               <Link
@@ -213,7 +213,7 @@ export default function InstallPage() {
                 className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 active:scale-[0.98] text-white font-semibold text-base shadow-xl shadow-zinc-900/20 transition"
               >
                 <Download className="w-5 h-5" />
-                Встановити додаток на телефон
+                Встановити додаток на пристрій
               </button>
             ) : (
               <div className="p-4 rounded-2xl bg-white/80 border border-white text-left space-y-2 text-sm text-zinc-700">

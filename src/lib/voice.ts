@@ -558,7 +558,7 @@ export function useAiAudioRecorder(options: UseAiVoiceOptions) {
       recorder.start();
       setRecording(true);
     } catch {
-      setError("Дозвольте доступ до мікрофона в налаштуваннях телефону.");
+      setError("Дозвольте доступ до мікрофона в налаштуваннях пристрою.");
       stopStream();
       setRecording(false);
     }

@@ -179,7 +179,7 @@ export function GuideModal({
                   ТЕРМІНОВО
                 </span>
                 ) → натисніть <b>«Створити»</b>. Колезі одразу прийде сповіщення
-                на телефон!
+                на пристрій!
               </div>
             </div>
           </div>
@@ -234,7 +234,7 @@ export function GuideModal({
                 <Bell className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <span>
                   <b>Дзвіночок і Профіль (👤)</b> — у Профілі можна{" "}
-                  <b>увімкнути сповіщення на телефон</b> і увімкнути{" "}
+                  <b>увімкнути сповіщення на пристрій</b> і увімкнути{" "}
                   <b className="inline-flex items-center gap-0.5">
                     <Eye className="w-3.5 h-3.5" /> Великий шрифт
                   </b>{" "}

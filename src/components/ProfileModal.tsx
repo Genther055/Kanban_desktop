@@ -61,7 +61,7 @@ export function ProfileModal({
       const perm = await Notification.requestPermission();
       if (perm !== "granted") {
         setPushStatus(
-          "Дозвіл на сповіщення не надано. Перевірте налаштування телефону."
+          "Дозвіл на сповіщення не надано. Перевірте налаштування пристрою."
         );
         return;
       }
@@ -83,7 +83,7 @@ export function ProfileModal({
       });
 
       if (res.ok) {
-        setPushStatus("✅ Push-сповіщення на цьому телефоні увімкнено!");
+        setPushStatus("✅ Push-сповіщення на цьому пристрої увімкнено!");
       } else {
         setPushStatus("Не вдалося зберегти підписку на сервері.");
       }
@@ -110,7 +110,7 @@ export function ProfileModal({
           setFeedback(`Помилка доставки: ${data.lastError}`);
         } else if (data.subscriptionsFound === 0) {
           setFeedback(
-            "Цей акаунт ще не підписаний на Push. Натисніть «Увімкнути на цьому телефоні» під цим акаунтом."
+            "Цей акаунт ще не підписаний на Push. Натисніть «Увімкнути на цьому пристрої» під цим акаунтом."
           );
         } else {
           setFeedback("Не вдалося доставити сповіщення. Спробуйте ще раз.");
@@ -152,7 +152,7 @@ export function ProfileModal({
                   Великий шрифт і кнопки
                 </div>
                 <div className="text-[11px] text-zinc-500">
-                  Зручніше читати й натискати на телефоні
+                  Зручніше читати й натискати на екрані пристрою
                 </div>
               </div>
             </div>
@@ -176,10 +176,10 @@ export function ProfileModal({
           <div className="p-4 rounded-2xl bg-blue-50/75 border border-blue-200/80 space-y-2.5">
             <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900">
               <Bell className="w-4 h-4 text-blue-600" />
-              Сповіщення на телефон
+              Сповіщення на пристрій
             </div>
             <p className="text-xs text-zinc-600">
-              Отримуйте миттєві повідомлення на екран телефону, коли колега
+              Отримуйте миттєві повідомлення на екран пристрою, коли колега
               призначає вам задачу.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -188,7 +188,7 @@ export function ProfileModal({
                 onClick={handleEnablePush}
                 className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
               >
-                Увімкнути на цьому телефоні
+                Увімкнути на цьому пристрої
               </button>
               <button
                 type="button"

@@ -86,7 +86,7 @@ export function InstallAppBanner() {
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-zinc-900 truncate">
-                Встановити як додаток на телефон
+                Встановити як додаток на пристрій
               </div>
               <div className="text-[11px] text-zinc-500 truncate">
                 Іконка на екрані + швидкий запуск без браузера

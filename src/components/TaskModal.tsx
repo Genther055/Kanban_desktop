@@ -699,7 +699,7 @@ export function TaskModal({
             <div className="flex items-center gap-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
               <Send className="w-4 h-4 shrink-0 text-blue-600" />
               <span>
-                Обраному працівнику автоматично прийде сповіщення на телефон про
+                Обраному працівнику автоматично прийде сповіщення на пристрій про
                 нову задачу.
               </span>
             </div>
