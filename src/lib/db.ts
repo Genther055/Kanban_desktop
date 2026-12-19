@@ -299,7 +299,6 @@ async function ensureSupabaseSeeded(): Promise<void> {
       password_hash: hashSeedPassword(emp.pin_code),
       pin_code: emp.pin_code,
       full_name: emp.full_name,
-      position: emp.position,
       department: emp.department,
       secondary_department: emp.secondary_department ?? null,
       role: emp.role,
@@ -322,7 +321,7 @@ async function ensureSupabaseSeeded(): Promise<void> {
     if ((sentinelCount ?? 0) === 0) {
       const hozinska = SEED_EMPLOYEES.find((e) => e.username === "hozinska");
       if (hozinska) {
-        const { data: insertedUser } = await supabase
+        const { data: insertedUser, error: hozErr } = await supabase
           .from("users")
           .upsert(
             {
@@ -330,7 +329,6 @@ async function ensureSupabaseSeeded(): Promise<void> {
               password_hash: hashSeedPassword(hozinska.pin_code),
               pin_code: hozinska.pin_code,
               full_name: hozinska.full_name,
-              position: hozinska.position,
               department: hozinska.department,
               secondary_department: hozinska.secondary_department ?? null,
               role: hozinska.role,
@@ -340,6 +338,10 @@ async function ensureSupabaseSeeded(): Promise<void> {
           )
           .select("id")
           .maybeSingle();
+
+        if (hozErr) {
+          console.error("Auto-seed hozinska error:", hozErr.message);
+        }
 
         const actorId = insertedUser?.id;
         if (actorId) {
