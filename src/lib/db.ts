@@ -812,6 +812,51 @@ export const db = {
     return store.push_subscriptions.filter((s) => s.user_id === userId);
   },
 
+  async listAllPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("push_subscriptions")
+        .select("*");
+      if (error) throw new Error(error.message);
+      return (data ?? []) as PushSubscriptionRecord[];
+    }
+    const store = readLocalStore();
+    return [...store.push_subscriptions];
+  },
+
+  async hasPowerAlertSent(eventKey: string): Promise<boolean> {
+    const sentinel = `__power_alert_${eventKey}__`;
+    if (isSupabaseConfigured()) {
+      const { count, error } = await getSupabase()
+        .from("activity_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("task_title", sentinel);
+      if (error) {
+        console.error("hasPowerAlertSent error:", error.message);
+        return false;
+      }
+      return (count ?? 0) > 0;
+    }
+    const store = readLocalStore();
+    return (store.activity_logs ?? []).some((l) => l.task_title === sentinel);
+  },
+
+  async markPowerAlertSent(
+    eventKey: string,
+    actor: { id: string; full_name: string; department: DepartmentId }
+  ): Promise<void> {
+    const sentinel = `__power_alert_${eventKey}__`;
+    await this.createActivityLog({
+      action: "created",
+      task_id: null,
+      task_title: sentinel,
+      department: actor.department,
+      actor_id: actor.id,
+      actor_name: actor.full_name,
+      details: "power_alert_sent",
+    });
+  },
+
   async removePushSubscription(endpoint: string): Promise<void> {
     if (isSupabaseConfigured()) {
       await getSupabase()
@@ -883,7 +928,7 @@ export const db = {
       let query = getSupabase()
         .from("activity_logs")
         .select("*")
-        .neq("task_title", ONBOARDING_SENTINEL)
+        .not("task_title", "like", "\\_\\_%")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (filters?.departments && filters.departments.length > 0) {
@@ -894,11 +939,14 @@ export const db = {
         console.error("activity_logs select error:", error.message);
         return { logs: [], tableMissing: true };
       }
-      return { logs: (data ?? []) as ActivityLogRecord[] };
+      const cleanLogs = ((data ?? []) as ActivityLogRecord[]).filter(
+        (l) => !l.task_title.startsWith("__")
+      );
+      return { logs: cleanLogs };
     }
     const store = readLocalStore();
     let logs = [...(store.activity_logs ?? [])].filter(
-      (l) => l.task_title !== ONBOARDING_SENTINEL
+      (l) => !l.task_title.startsWith("__")
     );
     if (filters?.departments && filters.departments.length > 0) {
       const allowed = new Set(filters.departments);

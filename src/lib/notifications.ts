@@ -1,6 +1,7 @@
 import webpush from "web-push";
 import { db } from "./db";
 import { DEPARTMENT_MAP, DepartmentId } from "./types";
+import type { PowerScheduleResponse } from "./power";
 
 let vapidInitialized = false;
 
@@ -219,6 +220,120 @@ export async function sendTestNotification(userId: string): Promise<{
     vapidConfigured,
     telegramConfigured,
   };
+}
+
+/**
+ * Перевіряє, чи до вимкнення або увімкнення світла залишилось 10–15 хв (вікно 5–15 хв),
+ * і одноразово розсилає Push + внутрішнє сповіщення всім активним працівникам.
+ */
+export async function checkAndBroadcastPowerAlert(
+  schedule: PowerScheduleResponse
+): Promise<{
+  triggered: boolean;
+  pushSent: number;
+  inAppSent: number;
+  eventKey?: string;
+}> {
+  const { nextChangeMinutes, nextChangeTime, nextChangeType, nextEventKey } =
+    schedule;
+  if (
+    nextChangeMinutes === null ||
+    !nextChangeTime ||
+    !nextChangeType ||
+    !nextEventKey
+  ) {
+    return { triggered: false, pushSent: 0, inAppSent: 0 };
+  }
+
+  // Вікно сповіщення: від 5 до 15 хвилин до зміни (ідеально потрапляє в 10–15 хв)
+  if (nextChangeMinutes < 5 || nextChangeMinutes > 15) {
+    return { triggered: false, pushSent: 0, inAppSent: 0 };
+  }
+
+  const alreadySent = await db.hasPowerAlertSent(nextEventKey);
+  if (alreadySent) {
+    return {
+      triggered: false,
+      pushSent: 0,
+      inAppSent: 0,
+      eventKey: nextEventKey,
+    };
+  }
+
+  const allUsers = await db.listUsers();
+  const activeUsers = allUsers.filter((u) => u.is_active);
+  if (activeUsers.length === 0) {
+    return { triggered: false, pushSent: 0, inAppSent: 0 };
+  }
+
+  const systemActor =
+    activeUsers.find((u) => u.role === "admin") ?? activeUsers[0];
+  await db.markPowerAlertSent(nextEventKey, {
+    id: systemActor.id,
+    full_name: systemActor.full_name,
+    department: systemActor.department,
+  });
+
+  const isOff = nextChangeType === "off";
+  const title = isOff
+    ? `⚡ Через ${nextChangeMinutes} хв вимкнення світла (о ${nextChangeTime})`
+    : `💡 Через ${nextChangeMinutes} хв увімкнення світла (о ${nextChangeTime})`;
+  const body = isOff
+    ? `Черга ${schedule.queue} · Збережіть роботу та завершіть термінові дії.`
+    : `Черга ${schedule.queue} · Незабаром подадуть електроенергію.`;
+
+  // 1. Внутрішні сповіщення для всіх активних користувачів
+  let inAppSent = 0;
+  await Promise.all(
+    activeUsers.map(async (u) => {
+      try {
+        await db.createNotification({
+          user_id: u.id,
+          task_id: null,
+          title,
+          body,
+        });
+        inAppSent++;
+      } catch {
+        // ignore individual errors
+      }
+    })
+  );
+
+  // 2. Push-сповіщення на всі підключені телефони (iPhone + Android)
+  let pushSent = 0;
+  if (ensureVapid()) {
+    const subs = await db.listAllPushSubscriptions();
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            JSON.stringify({
+              title,
+              body,
+              url: "/",
+              tag: `power-${nextEventKey}`,
+            })
+          );
+          pushSent++;
+        } catch (err: unknown) {
+          const statusCode =
+            typeof err === "object" && err !== null && "statusCode" in err
+              ? (err as { statusCode?: number }).statusCode
+              : undefined;
+          if (statusCode === 404 || statusCode === 410) {
+            await db.removePushSubscription(sub.endpoint);
+          }
+        }
+      })
+    );
+  }
+
+  return { triggered: true, pushSent, inAppSent, eventKey: nextEventKey };
 }
 
 async function sendTelegramMessage(

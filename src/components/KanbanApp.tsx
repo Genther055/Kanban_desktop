@@ -883,7 +883,7 @@ export function KanbanApp() {
       />
 
       {/* Power Outage Schedule Bar (Вінниця · Черга 6.2) */}
-      <PowerScheduleBar />
+      <PowerScheduleBar onAlert={showToast} />
 
       {/* Effortless Inline Quick-Add + Compact Filter Row */}
       <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">

@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Zap, ZapOff, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import {
+  Zap,
+  ZapOff,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  BellRing,
+} from "lucide-react";
 
 type HourState = "on" | "off" | "first" | "second";
 
@@ -20,8 +27,14 @@ interface PowerData {
   currentStatus: "on" | "off";
   nextChangeTime: string | null;
   nextChangeMinutes: number | null;
+  nextChangeType: "on" | "off" | null;
+  nextEventKey: string | null;
   today: PowerDay | null;
   tomorrow: PowerDay | null;
+}
+
+interface PowerScheduleBarProps {
+  onAlert?: (message: string) => void;
 }
 
 function formatUntil(mins: number | null): string {
@@ -32,7 +45,7 @@ function formatUntil(mins: number | null): string {
   return m > 0 ? `через ${h} г ${m} хв` : `через ${h} год`;
 }
 
-export function PowerScheduleBar() {
+export function PowerScheduleBar({ onAlert }: PowerScheduleBarProps = {}) {
   const [data, setData] = useState<PowerData | null>(null);
   const [expanded, setExpanded] = useState(false);
 
@@ -40,49 +53,100 @@ export function PowerScheduleBar() {
     let active = true;
     async function load() {
       try {
-        const res = await fetch("/api/power");
+        const res = await fetch(`/api/power?t=${Date.now()}`, {
+          cache: "no-store",
+        });
         if (res.ok && active) {
           const json = (await res.json()) as PowerData;
           setData(json);
+
+          // Показуємо миттєве сповіщення в додатку за 15 хв до зміни (1 раз на подію)
+          if (
+            json.nextChangeMinutes !== null &&
+            json.nextChangeMinutes <= 15 &&
+            json.nextChangeMinutes >= 1 &&
+            json.nextChangeTime &&
+            json.nextEventKey
+          ) {
+            const seenKey = `kanban_power_toast_${json.nextEventKey}`;
+            if (
+              typeof window !== "undefined" &&
+              localStorage.getItem(seenKey) !== "1"
+            ) {
+              localStorage.setItem(seenKey, "1");
+              const msg =
+                json.nextChangeType === "off"
+                  ? `⚡ Через ${json.nextChangeMinutes} хв вимкнення світла (о ${json.nextChangeTime})`
+                  : `💡 Через ${json.nextChangeMinutes} хв увімкнення світла (о ${json.nextChangeTime})`;
+              onAlert?.(msg);
+            }
+          }
         }
       } catch {
         // ignore
       }
     }
     load();
-    const interval = setInterval(load, 5 * 60_000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        load();
+      }
+    }, 2 * 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [onAlert]);
 
   if (!data || !data.today) return null;
 
   const isOff = data.currentStatus === "off";
+  const imminentChange =
+    data.nextChangeMinutes !== null &&
+    data.nextChangeMinutes <= 15 &&
+    data.nextChangeMinutes >= 1;
   const soonOff =
     !isOff && data.nextChangeMinutes !== null && data.nextChangeMinutes <= 45;
 
   const badgeTone = isOff
-    ? "bg-orange-500/15 text-orange-800 border-orange-300/60"
+    ? imminentChange
+      ? "bg-emerald-500/20 text-emerald-900 border-emerald-400"
+      : "bg-orange-500/15 text-orange-800 border-orange-300/60"
     : soonOff
-      ? "bg-amber-500/15 text-amber-900 border-amber-300/60"
+      ? "bg-amber-500/20 text-amber-950 border-amber-400"
       : "bg-emerald-500/12 text-emerald-800 border-emerald-300/50";
 
-  const statusText = isOff
-    ? data.nextChangeTime
-      ? `Немає · до ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
-      : "Світла немає за графіком"
-    : data.nextChangeTime
-      ? `Є · до ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
-      : "Світло є до кінця доби";
+  const statusText = imminentChange && data.nextChangeTime
+    ? isOff
+      ? `Увімкнення через ${data.nextChangeMinutes} хв (о ${data.nextChangeTime})`
+      : `Вимкнення через ${data.nextChangeMinutes} хв (о ${data.nextChangeTime})`
+    : isOff
+      ? data.nextChangeTime
+        ? `Немає · до ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
+        : "Світла немає за графіком"
+      : data.nextChangeTime
+        ? `Є · до ${data.nextChangeTime} (${formatUntil(data.nextChangeMinutes)})`
+        : "Світло є до кінця доби";
 
   return (
     <div
       data-tour="power-bar"
       className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2.5"
     >
-      <div className="glass-surface rounded-2xl overflow-hidden">
+      <div
+        className={`glass-surface rounded-2xl overflow-hidden transition ${
+          imminentChange
+            ? isOff
+              ? "ring-2 ring-emerald-400/80 bg-emerald-50/80"
+              : "ring-2 ring-amber-400/90 bg-amber-50/85"
+            : ""
+        }`}
+      >
         {/* Compact clickable bar */}
         <button
           type="button"
@@ -93,14 +157,24 @@ export function PowerScheduleBar() {
             <span
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${badgeTone}`}
             >
-              {isOff ? (
+              {imminentChange ? (
+                <BellRing className="w-3 h-3 animate-pulse" />
+              ) : isOff ? (
                 <ZapOff className="w-3 h-3" />
               ) : (
                 <Zap className="w-3 h-3" />
               )}
               Черга {data.queue}
             </span>
-            <span className="text-xs font-medium text-zinc-800 truncate">
+            <span
+              className={`text-xs truncate ${
+                imminentChange
+                  ? isOff
+                    ? "font-bold text-emerald-900"
+                    : "font-bold text-amber-950"
+                  : "font-medium text-zinc-800"
+              }`}
+            >
               {statusText}
             </span>
           </div>
