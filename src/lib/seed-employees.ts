@@ -376,4 +376,12 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
     role: "employee",
     pin_code: "143",
   },
+  {
+    username: "hozinska",
+    full_name: "Гозінська Оксана",
+    position: "Менеджер",
+    department: "managers",
+    role: "employee",
+    pin_code: "144",
+  },
 ];
