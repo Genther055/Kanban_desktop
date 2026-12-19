@@ -666,7 +666,7 @@ export function KanbanApp() {
   const activeDeptInfo = DEPARTMENT_MAP[selectedDept];
 
   return (
-    <div className="min-h-screen flex flex-col pb-24 lg:pb-8">
+    <div className="min-h-screen flex flex-col pb-24 md:pb-8">
       {/* Sticky Frosted Glass Header */}
       <header className="sticky top-0 z-30 glass-bar">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
@@ -697,7 +697,7 @@ export function KanbanApp() {
               type="button"
               data-tour="create-task-desktop"
               onClick={() => setTaskModal({ mode: "create" })}
-              className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm shrink-0"
+              className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition shadow-sm shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Створити задачу
@@ -1065,7 +1065,7 @@ export function KanbanApp() {
 
       {/* Mobile Glass Column Switcher (< lg, only in board mode) */}
       {viewMode === "board" && (
-        <div data-tour="columns-mobile" className="lg:hidden px-3 py-1.5">
+        <div data-tour="columns-mobile" className="md:hidden px-3 py-1.5">
           <div className="grid grid-cols-3 gap-1 glass-surface p-1 rounded-2xl">
             {COLUMNS.map((col) => {
               const active = mobileColumn === col.id;
@@ -1235,7 +1235,7 @@ export function KanbanApp() {
         ) : (
           <>
             {/* Mobile Single Column View */}
-            <div className="lg:hidden space-y-3 pt-2">
+            <div className="md:hidden space-y-3 pt-2">
               {tasksByStatus[mobileColumn].length === 0 ? (
                 <div className="glass-surface rounded-2xl p-8 text-center text-sm text-zinc-400">
                   У колонці «{COLUMNS.find((c) => c.id === mobileColumn)?.title}»
@@ -1257,7 +1257,7 @@ export function KanbanApp() {
             {/* Desktop 3-Column Glass Board */}
             <div
               data-tour="columns-desktop"
-              className="hidden lg:grid lg:grid-cols-3 gap-4 pt-2 items-start"
+              className="hidden md:grid md:grid-cols-3 gap-3 lg:gap-4 pt-2 items-start"
             >
               {COLUMNS.map((col) => {
                 const colTasks = tasksByStatus[col.id];
@@ -1316,7 +1316,7 @@ export function KanbanApp() {
       </main>
 
       {/* Mobile Floating Glass Action Button */}
-      <div className="lg:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2">
+      <div className="md:hidden fixed bottom-5 right-4 z-30 flex items-center gap-2">
         <button
           type="button"
           data-tour="create-task-mobile"
@@ -1478,7 +1478,7 @@ export function KanbanApp() {
 
       {/* Reassuring Toast Feedback */}
       {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-900/95 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 backdrop-blur-md">
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-900/95 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 backdrop-blur-md">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toast}</span>
         </div>
