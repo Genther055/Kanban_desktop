@@ -146,26 +146,22 @@ export function TaskCard({
         {isAssignedByOther && (
           <span
             className={`inline-flex items-center gap-0.5 shrink-0 ${
-              task.seen_at || task.status !== "todo"
+              task.seen_at
                 ? "text-sky-600 font-medium"
                 : "text-zinc-400"
             }`}
             title={
               task.seen_at
                 ? `Виконавець переглянув(ла): ${formatTimeShort(task.seen_at)}`
-                : task.status !== "todo"
-                  ? "Взято в роботу"
-                  : "Доставлено · ще не переглянуто виконавцем"
+                : "Доставлено · ще не переглянуто виконавцем"
             }
           >
-            {task.seen_at || task.status !== "todo" ? (
+            {task.seen_at ? (
               <>
                 <CheckCheck className="w-3.5 h-3.5" />
-                {task.seen_at && (
-                  <span className="text-[10px]">
-                    {formatTimeShort(task.seen_at)}
-                  </span>
-                )}
+                <span className="text-[10px]">
+                  {formatTimeShort(task.seen_at)}
+                </span>
               </>
             ) : (
               <Check className="w-3.5 h-3.5" />

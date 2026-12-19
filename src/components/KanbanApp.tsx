@@ -26,6 +26,7 @@ import {
   Clock,
   Flame,
   BookOpen,
+  Archive,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -38,7 +39,7 @@ import {
   TaskStatus,
   TaskWithUsers,
 } from "@/lib/types";
-import { formatTimeShort, isTodayIso } from "@/lib/time";
+import { formatTimeShort, isTaskArchived, isTodayIso } from "@/lib/time";
 import {
   AiTranscribeSingleResult,
   useAiAudioRecorder,
@@ -60,6 +61,7 @@ import { SupportModal } from "./SupportModal";
 import { PowerScheduleBar } from "./PowerScheduleBar";
 import { GuideModal } from "./GuideModal";
 import { OnboardingTour } from "./OnboardingTour";
+import { ArchiveModal } from "./ArchiveModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -111,7 +113,16 @@ export function KanbanApp() {
   const [showTeamPresence, setShowTeamPresence] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingCheckedFor, setOnboardingCheckedFor] = useState<string | null>(
+    null
+  );
+  const [onboardingCompleted, setOnboardingCompleted] = useState(true);
+  const showOnboardingRef = useRef(false);
+  useEffect(() => {
+    showOnboardingRef.current = showOnboarding;
+  }, [showOnboarding]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -172,51 +183,67 @@ export function KanbanApp() {
     }
   }, []);
 
-  // Load auth session
-  useEffect(() => {
-    async function loadMe() {
-      try {
-        const res = await fetch("/api/auth/me");
-        const data = await res.json();
-        setStorageMode(data.storageMode || "local");
-        setVapidPublicKey(data.vapidPublicKey || null);
-        setTelegramBotUsername(data.telegramBotUsername || null);
-        setAiVoiceEnabled(Boolean(data.aiVoiceEnabled));
-        if (data.appVersion) {
-          loadedVersionRef.current = data.appVersion;
-        }
-        if (data.user) {
-          setUser(data.user);
-          const allowed = new Set<DepartmentId>([data.user.department]);
-          if (data.user.secondary_department) {
-            allowed.add(data.user.secondary_department);
-          }
-          const params = new URLSearchParams(window.location.search);
-          const deptParam = params.get("dept");
-          if (
-            deptParam &&
-            isValidDepartment(deptParam) &&
-            (data.user.role === "admin" || allowed.has(deptParam))
-          ) {
-            setSelectedDept(deptParam);
-          } else {
-            setSelectedDept(data.user.department);
-          }
-        }
-      } finally {
-        setAuthLoaded(true);
+  // Load auth session (with server-backed onboarding status)
+  const loadMe = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/auth/me?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      setStorageMode(data.storageMode || "local");
+      setVapidPublicKey(data.vapidPublicKey || null);
+      setTelegramBotUsername(data.telegramBotUsername || null);
+      setAiVoiceEnabled(Boolean(data.aiVoiceEnabled));
+      if (data.appVersion) {
+        loadedVersionRef.current = data.appVersion;
       }
+      if (data.user) {
+        setUser(data.user);
+        setOnboardingCompleted(Boolean(data.onboardingCompleted));
+        setOnboardingCheckedFor(data.user.id);
+        const allowed = new Set<DepartmentId>([data.user.department]);
+        if (data.user.secondary_department) {
+          allowed.add(data.user.secondary_department);
+        }
+        const params = new URLSearchParams(window.location.search);
+        const deptParam = params.get("dept");
+        if (
+          deptParam &&
+          isValidDepartment(deptParam) &&
+          (data.user.role === "admin" || allowed.has(deptParam))
+        ) {
+          setSelectedDept(deptParam);
+        } else {
+          setSelectedDept(data.user.department);
+        }
+      } else {
+        setUser(null);
+        setOnboardingCheckedFor(null);
+      }
+    } finally {
+      setAuthLoaded(true);
     }
-    loadMe();
   }, []);
+
+  useEffect(() => {
+    loadMe();
+  }, [loadMe]);
 
   const fetchData = useCallback(async (showSpinner = false) => {
     if (showSpinner) setRefreshing(true);
     try {
+      // Передаємо ?seen=1 тільки коли користувач реально бачить робочу дошку
+      const canMarkSeen =
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        !showOnboardingRef.current;
+      const ts = Date.now();
       const [tasksRes, usersRes, notifRes] = await Promise.all([
-        fetch("/api/tasks"),
-        fetch("/api/users"),
-        fetch("/api/notifications"),
+        fetch(`/api/tasks?${canMarkSeen ? "seen=1&" : ""}t=${ts}`, {
+          cache: "no-store",
+        }),
+        fetch(`/api/users?t=${ts}`, { cache: "no-store" }),
+        fetch(`/api/notifications?t=${ts}`, { cache: "no-store" }),
       ]);
       if (tasksRes.ok) {
         const d = await tasksRes.json();
@@ -249,15 +276,48 @@ export function KanbanApp() {
     window.location.reload();
   }, []);
 
-  // Обов'язковий онбординг v2 (живий гід по кнопках) для ВСІХ користувачів при вході
+  // Інтерактивна екскурсія показується ЛИШЕ 1 раз (перевіряється на сервері + localStorage)
   useEffect(() => {
     if (!user || typeof window === "undefined") return;
+    if (onboardingCheckedFor !== user.id) return;
     const doneKey = `kanban_onboarding_v2_done_${user.id}`;
-    if (localStorage.getItem(doneKey) !== "1") {
-      setViewMode("board");
-      setShowOnboarding(true);
+    if (onboardingCompleted) {
+      localStorage.setItem(doneKey, "1");
+      return;
     }
-  }, [user]);
+    if (localStorage.getItem(doneKey) === "1") {
+      // Синхронізуємо на сервер, щоб на інших пристроях теж не показувалося повторно
+      fetch("/api/auth/onboarding", { method: "POST" }).catch(() => {});
+      setOnboardingCompleted(true);
+      return;
+    }
+    setViewMode("board");
+    setShowOnboarding(true);
+  }, [user, onboardingCheckedFor, onboardingCompleted]);
+
+  const handleOpenTask = useCallback(
+    (task: TaskWithUsers) => {
+      setTaskModal({ mode: "edit", task });
+      // Якщо виконавець відкрив задачу, яка ще не мала мітки перегляду — фіксуємо ✓✓
+      if (user && task.assigned_to === user.id && !task.seen_at) {
+        fetch(`/api/tasks/${task.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mark_seen: true }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.task) {
+              setTasks((prev) =>
+                prev.map((t) => (t.id === task.id ? d.task : t))
+              );
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [user]
+  );
 
   const hasOpenModal = Boolean(
     taskModal ||
@@ -270,6 +330,7 @@ export function KanbanApp() {
       showTeamPresence ||
       showSupport ||
       showGuide ||
+      showArchive ||
       showOnboarding
   );
 
@@ -482,23 +543,34 @@ export function KanbanApp() {
     );
   }, [user]);
 
+  // Відокремлюємо активні задачі дошки від архіву (готові > 24 год)
+  const activeTasks = useMemo(
+    () => tasks.filter((t) => !isTaskArchived(t)),
+    [tasks]
+  );
+
+  const archivedTasks = useMemo(
+    () => tasks.filter((t) => isTaskArchived(t)),
+    [tasks]
+  );
+
   const deptCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const d of visibleDepartments) map[d.id] = 0;
-    for (const t of tasks) {
+    for (const t of activeTasks) {
       if (t.status !== "done") {
         map[t.department] = (map[t.department] || 0) + 1;
       }
     }
     return map;
-  }, [tasks, visibleDepartments]);
+  }, [activeTasks, visibleDepartments]);
 
   // Працівники поточного відділу та скільки з них зараз у мережі
   const deptTeamStats = useMemo(() => {
     const members = users.filter(
       (u) =>
         u.is_active &&
-        u.role !== "admin" &&
+        u.username !== "admin" &&
         (u.department === selectedDept ||
           u.secondary_department === selectedDept)
     );
@@ -510,7 +582,7 @@ export function KanbanApp() {
   const sentTasks = useMemo(() => {
     if (!user) return [];
     const q = search.trim().toLowerCase();
-    return tasks.filter((t) => {
+    return activeTasks.filter((t) => {
       if (t.created_by !== user.id || t.assigned_to === user.id) return false;
       if (dateFilter === "today" && !isTodayIso(t.created_at)) return false;
       if (
@@ -523,23 +595,23 @@ export function KanbanApp() {
       }
       return true;
     });
-  }, [tasks, user, dateFilter, search]);
+  }, [activeTasks, user, dateFilter, search]);
 
   const sentActiveCount = useMemo(
     () =>
-      tasks.filter(
+      activeTasks.filter(
         (t) =>
           user &&
           t.created_by === user.id &&
           t.assigned_to !== user.id &&
           t.status !== "done"
       ).length,
-    [tasks, user]
+    [activeTasks, user]
   );
 
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tasks.filter((t) => {
+    return activeTasks.filter((t) => {
       if (t.department !== selectedDept) return false;
       if (onlyMine && user && t.assigned_to !== user.id) return false;
       if (dateFilter === "today" && !isTodayIso(t.created_at)) return false;
@@ -554,7 +626,7 @@ export function KanbanApp() {
       }
       return true;
     });
-  }, [tasks, selectedDept, onlyMine, user, dateFilter, search]);
+  }, [activeTasks, selectedDept, onlyMine, user, dateFilter, search]);
 
   const tasksByStatus = useMemo(() => {
     const grouped: Record<TaskStatus, TaskWithUsers[]> = {
@@ -585,6 +657,7 @@ export function KanbanApp() {
         onLoggedIn={(loggedUser) => {
           setUser(loggedUser);
           setSelectedDept(loggedUser.department);
+          loadMe();
         }}
       />
     );
@@ -655,27 +728,30 @@ export function KanbanApp() {
               )}
             </button>
 
+            <button
+              type="button"
+              data-tour="admin-analytics"
+              onClick={() => setShowAnalytics(true)}
+              className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
+              title={
+                user.role === "admin"
+                  ? "Статистика команди"
+                  : "Завантаженість команди"
+              }
+            >
+              <BarChart3 className="w-4 h-4" />
+            </button>
+
             {user.role === "admin" && (
-              <>
-                <button
-                  type="button"
-                  data-tour="admin-analytics"
-                  onClick={() => setShowAnalytics(true)}
-                  className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
-                  title="Статистика команди"
-                >
-                  <BarChart3 className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  data-tour="admin-panel"
-                  onClick={() => setShowAdminModal(true)}
-                  className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
-                  title="Працівники та коди"
-                >
-                  <Shield className="w-4 h-4" />
-                </button>
-              </>
+              <button
+                type="button"
+                data-tour="admin-panel"
+                onClick={() => setShowAdminModal(true)}
+                className="p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
+                title="Працівники та коди"
+              >
+                <Shield className="w-4 h-4" />
+              </button>
             )}
 
             <button
@@ -761,6 +837,21 @@ export function KanbanApp() {
                   }`}
                 >
                   {sentActiveCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowArchive(true)}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80"
+              title="Архів задач, виконаних більше 24 годин тому"
+            >
+              <Archive className="w-3 h-3 shrink-0 text-zinc-500" />
+              <span>Архів</span>
+              {archivedTasks.length > 0 && (
+                <span className="text-[10px] font-semibold px-1.5 rounded-full bg-zinc-900/8 text-zinc-600">
+                  {archivedTasks.length}
                 </span>
               )}
             </button>
@@ -1072,20 +1163,20 @@ export function KanbanApp() {
                       <div className="flex items-center gap-2 text-[11px] text-zinc-400">
                         <span
                           className={`inline-flex items-center gap-0.5 ${
-                            task.seen_at || task.status !== "todo"
+                            task.seen_at
                               ? "text-sky-600 font-medium"
                               : "text-zinc-400"
                           }`}
                           title={
                             task.seen_at
-                              ? `Переглянуто: ${formatTimeShort(task.seen_at)}`
-                              : "Ще не переглянуто"
+                              ? `Виконавець переглянув(ла): ${formatTimeShort(task.seen_at)}`
+                              : "Доставлено · ще не переглянуто виконавцем"
                           }
                         >
-                          {task.seen_at || task.status !== "todo" ? (
+                          {task.seen_at ? (
                             <>
                               <CheckCheck className="w-3.5 h-3.5" />
-                              {task.seen_at && formatTimeShort(task.seen_at)}
+                              {formatTimeShort(task.seen_at)}
                             </>
                           ) : (
                             <Check className="w-3.5 h-3.5" />
@@ -1157,7 +1248,7 @@ export function KanbanApp() {
                     task={task}
                     currentUserId={user.id}
                     onMove={handleMoveTask}
-                    onOpen={(t) => setTaskModal({ mode: "edit", task: t })}
+                    onOpen={handleOpenTask}
                   />
                 ))
               )}
@@ -1210,9 +1301,7 @@ export function KanbanApp() {
                             task={task}
                             currentUserId={user.id}
                             onMove={handleMoveTask}
-                            onOpen={(t) =>
-                              setTaskModal({ mode: "edit", task: t })
-                            }
+                            onOpen={handleOpenTask}
                             onDragStart={handleDragStart}
                           />
                         ))
@@ -1274,11 +1363,26 @@ export function KanbanApp() {
         />
       )}
 
-      {showAnalytics && user.role === "admin" && (
+      {showAnalytics && (
         <AnalyticsModal
-          tasks={tasks}
-          users={users}
+          isAdmin={user.role === "admin"}
           onClose={() => setShowAnalytics(false)}
+        />
+      )}
+
+      {showArchive && (
+        <ArchiveModal
+          archivedTasks={archivedTasks}
+          visibleDepartments={visibleDepartments}
+          onOpenTask={(task) => {
+            setShowArchive(false);
+            handleOpenTask(task);
+          }}
+          onRestoreToWork={(taskId) => {
+            handleMoveTask(taskId, "in_progress");
+            setShowArchive(false);
+          }}
+          onClose={() => setShowArchive(false)}
         />
       )}
 
@@ -1329,7 +1433,7 @@ export function KanbanApp() {
         <TeamPresenceModal
           department={selectedDept}
           users={users}
-          tasks={tasks}
+          tasks={activeTasks}
           currentUserId={user.id}
           onClose={() => setShowTeamPresence(false)}
         />
@@ -1364,7 +1468,9 @@ export function KanbanApp() {
           onToggleLargeMode={handleToggleLargeMode}
           onComplete={() => {
             localStorage.setItem(`kanban_onboarding_v2_done_${user.id}`, "1");
+            setOnboardingCompleted(true);
             setShowOnboarding(false);
+            fetch("/api/auth/onboarding", { method: "POST" }).catch(() => {});
             showToast("Навчання завершено! Гарної роботи!");
           }}
         />

@@ -22,6 +22,8 @@ function makeSlugUsername(fullName: string): string {
   return base || `user_${crypto.randomBytes(2).toString("hex")}`;
 }
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const current = await getCurrentUser();
@@ -33,9 +35,12 @@ export async function GET() {
     const isAdmin = current.role === "admin";
     const list = isAdmin ? allUsers : allUsers.filter((u) => u.is_active);
 
-    return NextResponse.json({
-      users: list.map((u) => toSafeUser(u, isAdmin)),
-    });
+    return NextResponse.json(
+      {
+        users: list.map((u) => toSafeUser(u, isAdmin)),
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("GET /api/users error:", err);
     return NextResponse.json(

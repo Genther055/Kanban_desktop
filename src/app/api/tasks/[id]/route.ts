@@ -25,6 +25,8 @@ export async function PATCH(
       return NextResponse.json({ error: "Не авторизовано" }, { status: 401 });
     }
 
+    await db.touchUserPresence(current.id).catch(() => {});
+
     const { id } = await context.params;
     const existing = await db.getTaskById(id);
     if (!existing) {
@@ -35,6 +37,20 @@ export async function PATCH(
     }
 
     const body = await request.json();
+
+    // Окрема фіксація реального перегляду задачі виконавцем (✓✓)
+    if (body.mark_seen === true) {
+      if (existing.assigned_to === current.id && !existing.seen_at) {
+        const updated = await db.updateTask(id, {
+          seen_at: new Date().toISOString(),
+        });
+        return NextResponse.json({ task: updated });
+      }
+      const all = await db.listTasks({ department: existing.department });
+      const currentTask = all.find((t) => t.id === id) ?? null;
+      return NextResponse.json({ task: currentTask });
+    }
+
     const updates: UpdateTaskInput = {};
     const now = new Date().toISOString();
 
@@ -80,6 +96,9 @@ export async function PATCH(
         if (!existing.started_at) {
           updates.started_at = now;
         }
+        if (!existing.seen_at && existing.assigned_to === current.id) {
+          updates.seen_at = now;
+        }
         updates.completed_at = null;
         // Якщо інший працівник відділу бере вільну/чужу задачу в роботу —
         // автоматично стає її виконавцем
@@ -90,10 +109,16 @@ export async function PATCH(
           existing.assigned_to !== current.id
         ) {
           updates.assigned_to = current.id;
+          if (!existing.seen_at) {
+            updates.seen_at = now;
+          }
         }
       } else if (body.status === "done") {
         if (!existing.started_at) {
           updates.started_at = now;
+        }
+        if (!existing.seen_at && existing.assigned_to === current.id) {
+          updates.seen_at = now;
         }
         updates.completed_at = now;
       }

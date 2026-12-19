@@ -4,6 +4,8 @@ import { CreateTaskInput, db } from "@/lib/db";
 import { notifyTaskAssigned } from "@/lib/notifications";
 import { isValidDepartment } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const current = await getCurrentUser();
@@ -11,18 +13,27 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Не авторизовано" }, { status: 401 });
     }
 
-    // Фіксуємо, що працівник зараз онлайн і побачив призначені йому задачі (✓✓)
-    db.touchUserPresence(current.id).catch(() => {});
-    db.markTasksSeen(current.id).catch(() => {});
-
     const { searchParams } = new URL(request.url);
+    const markSeen = searchParams.get("seen") === "1";
+
+    // Обов'язково чекаємо (await), щоб Vercel Serverless не обірвав запис у Supabase
+    await Promise.all([
+      db.touchUserPresence(current.id).catch(() => {}),
+      markSeen
+        ? db.markTasksSeen(current.id).catch(() => {})
+        : Promise.resolve(),
+    ]);
+
     const deptParam = searchParams.get("department");
     const department =
       deptParam && isValidDepartment(deptParam) ? deptParam : undefined;
 
     const allTasks = await db.listTasks({ department });
     if (current.role === "admin") {
-      return NextResponse.json({ tasks: allTasks });
+      return NextResponse.json(
+        { tasks: allTasks },
+        { headers: { "Cache-Control": "no-store" } }
+      );
     }
 
     const allowedDepts = new Set<string>([current.department]);
@@ -33,7 +44,10 @@ export async function GET(request: Request) {
     const tasks = allTasks.filter(
       (t) => allowedDepts.has(t.department) || t.created_by === current.id
     );
-    return NextResponse.json({ tasks });
+    return NextResponse.json(
+      { tasks },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("GET /api/tasks error:", err);
     return NextResponse.json(
@@ -50,9 +64,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Не авторизовано" }, { status: 401 });
     }
 
-    // Фіксуємо, що працівник зараз онлайн і побачив призначені йому задачі (✓✓)
-    db.touchUserPresence(current.id).catch(() => {});
-    db.markTasksSeen(current.id).catch(() => {});
+    // Фіксуємо реальний час активності користувача
+    await db.touchUserPresence(current.id).catch(() => {});
 
     const body = await request.json();
 

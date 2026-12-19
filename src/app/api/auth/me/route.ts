@@ -7,9 +7,17 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const user = await getCurrentUser();
+    let onboardingCompleted = false;
+    if (user) {
+      await db.touchUserPresence(user.id).catch(() => {});
+      onboardingCompleted = await db
+        .hasCompletedOnboarding(user.id)
+        .catch(() => false);
+    }
     return NextResponse.json(
       {
         user,
+        onboardingCompleted,
         storageMode: db.isSupabase() ? "supabase" : "local",
         vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || null,
         telegramBotUsername:

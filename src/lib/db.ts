@@ -68,9 +68,12 @@ export interface UpdateTaskInput {
   priority?: TaskPriority;
   assigned_to?: string;
   due_at?: string | null;
+  seen_at?: string | null;
   started_at?: string | null;
   completed_at?: string | null;
 }
+
+const ONBOARDING_SENTINEL = "__onboarding_v2_done__";
 
 interface LocalStoreData {
   users: UserRecord[];
@@ -598,28 +601,73 @@ export const db = {
     return store.tasks.length < before;
   },
 
-  async markTasksSeen(userId: string): Promise<void> {
+  async markTasksSeen(userId: string, taskId?: string): Promise<void> {
     const now = new Date().toISOString();
     if (isSupabaseConfigured()) {
-      const { error } = await getSupabase()
+      let query = getSupabase()
         .from("tasks")
         .update({ seen_at: now })
         .eq("assigned_to", userId)
         .is("seen_at", null);
+      if (taskId) {
+        query = query.eq("id", taskId);
+      }
+      const { error } = await query;
       if (error) {
-        // Ігноруємо, якщо колонку seen_at ще не додано в Supabase
+        console.error("markTasksSeen error:", error.message);
       }
       return;
     }
     const store = readLocalStore();
     let changed = false;
     for (const t of store.tasks) {
-      if (t.assigned_to === userId && !t.seen_at) {
+      if (
+        t.assigned_to === userId &&
+        !t.seen_at &&
+        (!taskId || t.id === taskId)
+      ) {
         t.seen_at = now;
         changed = true;
       }
     }
     if (changed) writeLocalStore(store);
+  },
+
+  async hasCompletedOnboarding(userId: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { count, error } = await getSupabase()
+        .from("activity_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("actor_id", userId)
+        .eq("task_title", ONBOARDING_SENTINEL);
+      if (error) {
+        console.error("hasCompletedOnboarding error:", error.message);
+        return false;
+      }
+      return (count ?? 0) > 0;
+    }
+    const store = readLocalStore();
+    return (store.activity_logs ?? []).some(
+      (l) => l.actor_id === userId && l.task_title === ONBOARDING_SENTINEL
+    );
+  },
+
+  async markOnboardingCompleted(user: {
+    id: string;
+    full_name: string;
+    department: DepartmentId;
+  }): Promise<void> {
+    const already = await this.hasCompletedOnboarding(user.id);
+    if (already) return;
+    await this.createActivityLog({
+      action: "created",
+      task_id: null,
+      task_title: ONBOARDING_SENTINEL,
+      department: user.department,
+      actor_id: user.id,
+      actor_name: user.full_name,
+      details: "completed",
+    });
   },
 
   // ==================== NOTIFICATIONS ====================
@@ -835,6 +883,7 @@ export const db = {
       let query = getSupabase()
         .from("activity_logs")
         .select("*")
+        .neq("task_title", ONBOARDING_SENTINEL)
         .order("created_at", { ascending: false })
         .limit(limit);
       if (filters?.departments && filters.departments.length > 0) {
@@ -848,7 +897,9 @@ export const db = {
       return { logs: (data ?? []) as ActivityLogRecord[] };
     }
     const store = readLocalStore();
-    let logs = [...(store.activity_logs ?? [])];
+    let logs = [...(store.activity_logs ?? [])].filter(
+      (l) => l.task_title !== ONBOARDING_SENTINEL
+    );
     if (filters?.departments && filters.departments.length > 0) {
       const allowed = new Set(filters.departments);
       logs = logs.filter((l) => allowed.has(l.department));

@@ -67,3 +67,50 @@ export function isSameDay(a: Date, b: Date): boolean {
 export function isTodayIso(iso: string): boolean {
   return isSameDay(new Date(iso), new Date());
 }
+
+export const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000; // 24 години
+
+export function isTaskArchived(task: {
+  status: string;
+  completed_at?: string | null;
+  updated_at?: string | null;
+}): boolean {
+  if (task.status !== "done") return false;
+  const finishedIso = task.completed_at || task.updated_at;
+  if (!finishedIso) return false;
+  return Date.now() - new Date(finishedIso).getTime() > ARCHIVE_AFTER_MS;
+}
+
+export const ONLINE_THRESHOLD_MS = 90_000; // 1.5 хвилини
+
+export function isUserOnline(lastSeenAt?: string | null): boolean {
+  if (!lastSeenAt) return false;
+  const diff = Date.now() - new Date(lastSeenAt).getTime();
+  return diff >= -15_000 && diff <= ONLINE_THRESHOLD_MS;
+}
+
+export function formatPresenceLabel(lastSeenAt?: string | null): {
+  online: boolean;
+  label: string;
+} {
+  if (!lastSeenAt) {
+    return { online: false, label: "Ще не заходив(ла) в систему" };
+  }
+  const diffMs = Date.now() - new Date(lastSeenAt).getTime();
+  if (diffMs <= ONLINE_THRESHOLD_MS) {
+    return { online: true, label: "У мережі · зараз на дошці" };
+  }
+  const exactTime = formatTimeShort(lastSeenAt);
+  const diffMin = Math.max(1, Math.floor(diffMs / 60_000));
+  if (diffMin < 60) {
+    return { online: false, label: `Був(ла) ${diffMin} хв тому (${exactTime})` };
+  }
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) {
+    return {
+      online: false,
+      label: `Був(ла) ${diffHours} год тому (${exactTime})`,
+    };
+  }
+  return { online: false, label: `Був(ла) ${exactTime}` };
+}

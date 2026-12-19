@@ -8,7 +8,9 @@ import {
   SafeUser,
   TaskWithUsers,
 } from "@/lib/types";
-import { formatTimeShort } from "@/lib/time";
+import { formatPresenceLabel, isUserOnline } from "@/lib/time";
+
+export { isUserOnline };
 
 interface TeamPresenceModalProps {
   department: DepartmentId;
@@ -16,35 +18,6 @@ interface TeamPresenceModalProps {
   tasks: TaskWithUsers[];
   currentUserId: string;
   onClose: () => void;
-}
-
-const ONLINE_THRESHOLD_MS = 60_000; // 1 хвилина
-
-export function isUserOnline(lastSeenAt?: string | null): boolean {
-  if (!lastSeenAt) return false;
-  return Date.now() - new Date(lastSeenAt).getTime() <= ONLINE_THRESHOLD_MS;
-}
-
-function formatPresenceLabel(lastSeenAt?: string | null): {
-  online: boolean;
-  label: string;
-} {
-  if (!lastSeenAt) {
-    return { online: false, label: "Ще не заходив(ла)" };
-  }
-  const diffMs = Date.now() - new Date(lastSeenAt).getTime();
-  if (diffMs <= ONLINE_THRESHOLD_MS) {
-    return { online: true, label: "У мережі · зараз на дошці" };
-  }
-  const diffMin = Math.floor(diffMs / 60_000);
-  if (diffMin < 60) {
-    return { online: false, label: `Був(ла) ${diffMin} хв тому` };
-  }
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) {
-    return { online: false, label: `Був(ла) ${diffHours} год тому` };
-  }
-  return { online: false, label: `Був(ла) ${formatTimeShort(lastSeenAt)}` };
 }
 
 export function TeamPresenceModal({
@@ -60,7 +33,7 @@ export function TeamPresenceModal({
     const list = users.filter(
       (u) =>
         u.is_active &&
-        u.role !== "admin" &&
+        u.username !== "admin" &&
         (u.department === department || u.secondary_department === department)
     );
 
