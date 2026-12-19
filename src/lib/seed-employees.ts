@@ -378,7 +378,7 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
   },
   {
     username: "hozinska",
-    full_name: "Гозінська Оксана",
+    full_name: "Грозінська Оксана",
     position: "Менеджер",
     department: "managers",
     role: "employee",

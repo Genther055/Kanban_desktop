@@ -312,46 +312,62 @@ async function ensureSupabaseSeeded(): Promise<void> {
       return;
     }
   } else {
-    // Одноразове автододавання нових працівників (Гозінська Оксана) без повторного відновлення після видалення
-    const seedSentinel = "__seed_hozinska_v1__";
+    // Одноразове автододавання/виправлення ПІБ (Грозінська Оксана) без повторного відновлення після видалення
+    const seedSentinel = "__seed_hrozinska_v2__";
     const { count: sentinelCount } = await supabase
       .from("activity_logs")
       .select("id", { count: "exact", head: true })
       .eq("task_title", seedSentinel);
     if ((sentinelCount ?? 0) === 0) {
-      const hozinska = SEED_EMPLOYEES.find((e) => e.username === "hozinska");
-      if (hozinska) {
-        const { data: insertedUser, error: hozErr } = await supabase
+      const hrozinska = SEED_EMPLOYEES.find((e) => e.username === "hozinska");
+      if (hrozinska) {
+        const { data: existing } = await supabase
           .from("users")
-          .upsert(
-            {
-              username: hozinska.username,
-              password_hash: hashSeedPassword(hozinska.pin_code),
-              pin_code: hozinska.pin_code,
-              full_name: hozinska.full_name,
-              department: hozinska.department,
-              secondary_department: hozinska.secondary_department ?? null,
-              role: hozinska.role,
-              is_active: true,
-            },
-            { onConflict: "username", ignoreDuplicates: true }
-          )
-          .select("id")
+          .select("id, full_name")
+          .eq("username", hrozinska.username)
           .maybeSingle();
 
-        if (hozErr) {
-          console.error("Auto-seed hozinska error:", hozErr.message);
+        let actorId: string | undefined = existing?.id;
+
+        if (existing) {
+          if (existing.full_name !== hrozinska.full_name) {
+            await supabase
+              .from("users")
+              .update({ full_name: hrozinska.full_name })
+              .eq("id", existing.id);
+          }
+        } else {
+          const { data: insertedUser, error: hozErr } = await supabase
+            .from("users")
+            .upsert(
+              {
+                username: hrozinska.username,
+                password_hash: hashSeedPassword(hrozinska.pin_code),
+                pin_code: hrozinska.pin_code,
+                full_name: hrozinska.full_name,
+                department: hrozinska.department,
+                secondary_department: hrozinska.secondary_department ?? null,
+                role: hrozinska.role,
+                is_active: true,
+              },
+              { onConflict: "username", ignoreDuplicates: true }
+            )
+            .select("id")
+            .maybeSingle();
+          if (hozErr) {
+            console.error("Auto-seed hrozinska error:", hozErr.message);
+          }
+          actorId = insertedUser?.id;
         }
 
-        const actorId = insertedUser?.id;
         if (actorId) {
           await supabase.from("activity_logs").insert({
             action: "created",
             task_id: null,
             task_title: seedSentinel,
-            department: hozinska.department,
+            department: hrozinska.department,
             actor_id: actorId,
-            actor_name: hozinska.full_name,
+            actor_name: hrozinska.full_name,
             details: "auto_seed",
           });
         }
