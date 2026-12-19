@@ -176,10 +176,19 @@ export function KanbanApp() {
     : quickVoice.listening;
   const isQuickProcessing = aiVoiceEnabled && quickAiVoice.processing;
 
-  // Register Service Worker for PWA & Push
+  // Register Service Worker for PWA & Push + unlock screen orientation for tablets
   useEffect(() => {
-    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+    if (typeof window === "undefined") return;
+    if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    try {
+      const orient = screen.orientation as
+        | (ScreenOrientation & { unlock?: () => void })
+        | undefined;
+      orient?.unlock?.();
+    } catch {
+      // ignore if unsupported
     }
   }, []);
 

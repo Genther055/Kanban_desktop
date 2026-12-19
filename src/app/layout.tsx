@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Канбан Команди",
   description: "Мобільна канбан-дошка по відділах для команди",
-  manifest: "/manifest.json",
+  manifest: "/manifest.json?v=2",
   icons: {
     icon: "/icon-192.png",
     apple: "/icon-192.png",
