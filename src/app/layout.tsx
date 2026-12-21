@@ -18,10 +18,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#eef2f6",
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -30,7 +32,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="uk">
+    <html lang="uk" style={{ colorScheme: "light" }}>
+      <head>
+        <meta name="color-scheme" content="light only" />
+        <meta name="supported-color-schemes" content="light" />
+      </head>
       <body className="min-h-screen antialiased">{children}</body>
     </html>
   );

@@ -1,5 +1,9 @@
-const VOE_JSON_URL =
-  "https://raw.githubusercontent.com/vn-progr/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json";
+import { db } from "./db";
+
+const VOE_JSON_URLS = [
+  "https://raw.githubusercontent.com/vn-progr/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json",
+  "https://raw.githubusercontent.com/olnet93/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json",
+];
 const DEFAULT_QUEUE = "GPV6.2";
 
 export type HourState = "on" | "off" | "first" | "second";
@@ -16,16 +20,19 @@ export interface PowerScheduleResponse {
   address: string;
   lastUpdated: string | null;
   currentHour: number;
-  currentStatus: "on" | "off";
+  currentStatus: "on" | "off" | "unknown";
   nextChangeTime: string | null;
   nextChangeMinutes: number | null;
   nextChangeType: "on" | "off" | null;
   nextEventKey: string | null;
+  isStale?: boolean;
+  isManualOverride?: boolean;
+  manualOverrideText?: string | null;
   today: PowerDaySchedule | null;
   tomorrow: PowerDaySchedule | null;
 }
 
-function getKyivDateParts(date: Date): {
+export function getKyivDateParts(date: Date): {
   year: number;
   month: number;
   day: number;
@@ -62,8 +69,18 @@ function getKyivDateParts(date: Date): {
 }
 
 function mapRawState(raw: string | undefined): HourState {
-  const v = (raw || "").toLowerCase();
-  if (v === "no" || v === "off") return "off";
+  const v = (raw || "").trim().toLowerCase();
+  if (
+    v === "no" ||
+    v === "off" ||
+    v === "maybe" ||
+    v === "mno" ||
+    v === "possible" ||
+    v === "planned" ||
+    v === "disconnection"
+  ) {
+    return "off";
+  }
   if (v === "first" || v === "mfirst") return "first"; // немає перші 30 хв
   if (v === "second" || v === "msecond") return "second"; // немає другі 30 хв
   return "on";
@@ -106,61 +123,174 @@ function buildOffRanges(
   return ranges;
 }
 
-export async function fetchPowerSchedule(): Promise<PowerScheduleResponse | null> {
-  const res = await fetch(VOE_JSON_URL, {
-    next: { revalidate: 180 },
-    headers: { Accept: "application/json" },
+/**
+ * Розбирає ручний графік від адміністратора, напр. "08:00-12:00, 16:30-20:00" або "нет" / "немає" (якщо світло є весь день — "є").
+ */
+function buildManualDaySchedule(
+  date: Date,
+  dateKey: string,
+  rangesText: string
+): PowerDaySchedule {
+  const slots = new Array<boolean>(48).fill(false);
+  const normalized = rangesText.trim().toLowerCase();
+
+  // Якщо адмін написав "без відключень" / "світло є" / "0" — усі слоти залишаються увімкненими
+  const noOutagesWords = ["без відключень", "немає відключень", "світло є", "нема"];
+  if (!noOutagesWords.some((w) => normalized === w)) {
+    const regex = /(\d{1,2})(?::(\d{2}))?\s*[-–—]\s*(\d{1,2})(?::(\d{2}))?/g;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(rangesText)) !== null) {
+      const h1 = Math.min(24, Math.max(0, Number(match[1])));
+      const m1 = match[2] === "30" ? 1 : 0;
+      const h2 = Math.min(24, Math.max(0, Number(match[3])));
+      const m2 = match[4] === "30" ? 1 : 0;
+      const startSlot = Math.min(48, h1 * 2 + m1);
+      const endSlot = Math.min(48, h2 * 2 + m2);
+      for (let s = startSlot; s < endSlot; s++) {
+        slots[s] = true;
+      }
+    }
+  }
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hours = Array.from({ length: 24 }, (_, hour) => {
+    const firstHalf = slots[hour * 2];
+    const secondHalf = slots[hour * 2 + 1];
+    const state: HourState =
+      firstHalf && secondHalf
+        ? "off"
+        : firstHalf
+          ? "first"
+          : secondHalf
+            ? "second"
+            : "on";
+    return {
+      hour,
+      label: `${pad(hour)}-${pad(hour + 1)}`,
+      state,
+    };
   });
-  if (!res.ok) return null;
 
-  const raw = await res.json();
-  const factData: Record<
-    string,
-    Record<string, Record<string, string>>
-  > = raw?.fact?.data || {};
+  const dateLabel = date.toLocaleDateString("uk-UA", {
+    timeZone: "Europe/Kyiv",
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+  });
 
+  return {
+    dateKey,
+    dateLabel,
+    hours,
+    offRanges: buildOffRanges(hours),
+  };
+}
+
+interface ParsedFeed {
+  lastUpdated: string | null;
+  dayEntries: PowerDaySchedule[];
+}
+
+async function fetchSingleFeed(url: string): Promise<ParsedFeed | null> {
+  try {
+    const bust = Math.floor(Date.now() / 60_000);
+    const res = await fetch(`${url}?t=${bust}`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return null;
+
+    const raw = await res.json();
+    const factData: Record<
+      string,
+      Record<string, Record<string, string>>
+    > = raw?.fact?.data || {};
+
+    const dayEntries = Object.entries(factData)
+      .map(([ts, queues]) => {
+        const numTs = Number(ts);
+        if (!Number.isFinite(numTs) || numTs <= 0) return null;
+        // Нормалізуємо timestamp (інколи північ за Києвом, інколи UTC)
+        const d = new Date((numTs + 3 * 3600) * 1000);
+        const kp = getKyivDateParts(new Date(numTs * 1000));
+        const qData =
+          queues[DEFAULT_QUEUE] ||
+          queues["6.2"] ||
+          queues["gpv6.2"] ||
+          null;
+        if (!qData) return null;
+
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const hours = Array.from({ length: 24 }, (_, hour) => ({
+          hour,
+          label: `${pad(hour)}-${pad(hour + 1)}`,
+          state: mapRawState(qData[String(hour + 1)] ?? qData[String(hour)]),
+        }));
+
+        const labelDate = new Date(numTs * 1000);
+        void d;
+        const dateLabel = labelDate.toLocaleDateString("uk-UA", {
+          timeZone: "Europe/Kyiv",
+          weekday: "short",
+          day: "2-digit",
+          month: "2-digit",
+        });
+
+        return {
+          dateKey: kp.dateStr,
+          dateLabel,
+          hours,
+          offRanges: buildOffRanges(hours),
+        } as PowerDaySchedule;
+      })
+      .filter((x): x is PowerDaySchedule => x !== null)
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+    return {
+      lastUpdated: raw?.lastUpdated || raw?.fact?.update || null,
+      dayEntries,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPowerSchedule(): Promise<PowerScheduleResponse | null> {
   const now = new Date();
   const kyivNow = getKyivDateParts(now);
 
-  const dayEntries = Object.entries(factData)
-    .map(([ts, queues]) => {
-      const d = new Date(Number(ts) * 1000);
-      const kp = getKyivDateParts(d);
-      const qData = queues[DEFAULT_QUEUE];
-      if (!qData) return null;
+  // Перевіряємо ручне перевизначення адміністратора на сьогодні, а паралельно опитуємо джерела ВОЕ
+  const [manualText, ...feeds] = await Promise.all([
+    db.getPowerManualOverride(kyivNow.dateStr).catch(() => null),
+    ...VOE_JSON_URLS.map((u) => fetchSingleFeed(u)),
+  ]);
 
-      const pad = (n: number) => String(n).padStart(2, "0");
-      const hours = Array.from({ length: 24 }, (_, hour) => ({
-        hour,
-        label: `${pad(hour)}-${pad(hour + 1)}`,
-        state: mapRawState(qData[String(hour + 1)]),
-      }));
+  const validFeeds = feeds.filter((f): f is ParsedFeed => f !== null);
 
-      const dateLabel = d.toLocaleDateString("uk-UA", {
-        timeZone: "Europe/Kyiv",
-        weekday: "short",
-        day: "2-digit",
-        month: "2-digit",
-      });
-
-      return {
-        dateKey: kp.dateStr,
-        dateLabel,
-        hours,
-        offRanges: buildOffRanges(hours),
-      } as PowerDaySchedule;
-    })
-    .filter((x): x is PowerDaySchedule => x !== null)
-    .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
-
-  const today =
-    dayEntries.find((d) => d.dateKey === kyivNow.dateStr) ||
-    dayEntries[0] ||
+  // Шукаємо джерело, яке реально містить сьогоднішню дату за Києвом
+  const feedWithToday =
+    validFeeds.find((f) =>
+      f.dayEntries.some((d) => d.dateKey === kyivNow.dateStr)
+    ) ||
+    validFeeds[0] ||
     null;
-  const tomorrow =
-    dayEntries.find((d) => d.dateKey > kyivNow.dateStr) || null;
 
-  let currentStatus: "on" | "off" = "on";
+  let today: PowerDaySchedule | null =
+    feedWithToday?.dayEntries.find((d) => d.dateKey === kyivNow.dateStr) ||
+    null;
+  const tomorrow: PowerDaySchedule | null =
+    feedWithToday?.dayEntries.find((d) => d.dateKey > kyivNow.dateStr) || null;
+
+  let isManualOverride = false;
+  if (manualText) {
+    today = buildManualDaySchedule(now, kyivNow.dateStr, manualText);
+    isManualOverride = true;
+  }
+
+  // Якщо ні автоматичне джерело, ні ручний ввід не мають даних саме на сьогодні — не підставляємо стару дату!
+  const isStale = !today;
+
+  let currentStatus: "on" | "off" | "unknown" = isStale ? "unknown" : "on";
   let nextChangeTime: string | null = null;
   let nextChangeMinutes: number | null = null;
   let nextChangeType: "on" | "off" | null = null;
@@ -208,13 +338,16 @@ export async function fetchPowerSchedule(): Promise<PowerScheduleResponse | null
   return {
     queue: "6.2",
     address: "Вінниця, вул. 600-Річчя, 3Г",
-    lastUpdated: raw?.lastUpdated || null,
+    lastUpdated: feedWithToday?.lastUpdated || null,
     currentHour: kyivNow.hour,
     currentStatus,
     nextChangeTime,
     nextChangeMinutes,
     nextChangeType,
     nextEventKey,
+    isStale,
+    isManualOverride,
+    manualOverrideText: manualText,
     today,
     tomorrow,
   };

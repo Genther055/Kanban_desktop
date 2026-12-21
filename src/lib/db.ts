@@ -918,6 +918,46 @@ export const db = {
     });
   },
 
+  async getPowerManualOverride(dateKey: string): Promise<string | null> {
+    const sentinel = `__power_override_${dateKey}__`;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("activity_logs")
+        .select("details")
+        .eq("task_title", sentinel)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error || !data) return null;
+      const val = (data.details || "").trim();
+      return val === "__CLEAR__" ? null : val || null;
+    }
+    const store = readLocalStore();
+    const found = (store.activity_logs ?? []).find(
+      (l) => l.task_title === sentinel
+    );
+    if (!found) return null;
+    const val = (found.details || "").trim();
+    return val === "__CLEAR__" ? null : val || null;
+  },
+
+  async setPowerManualOverride(
+    dateKey: string,
+    rangesText: string,
+    actor: { id: string; full_name: string; department: DepartmentId }
+  ): Promise<void> {
+    const sentinel = `__power_override_${dateKey}__`;
+    await this.createActivityLog({
+      action: "created",
+      task_id: null,
+      task_title: sentinel,
+      department: actor.department,
+      actor_id: actor.id,
+      actor_name: actor.full_name,
+      details: rangesText.trim() || "__CLEAR__",
+    });
+  },
+
   async removePushSubscription(endpoint: string): Promise<void> {
     if (isSupabaseConfigured()) {
       await getSupabase()
