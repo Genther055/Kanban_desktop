@@ -28,6 +28,7 @@ import {
   BookOpen,
   Archive,
   MessageCircle,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -67,6 +68,7 @@ import { GuideModal } from "./GuideModal";
 import { OnboardingTour } from "./OnboardingTour";
 import { ArchiveModal } from "./ArchiveModal";
 import { AdminChatModal } from "./AdminChatModal";
+import { DailyReportModal } from "./DailyReportModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -119,6 +121,7 @@ export function KanbanApp() {
   const [showSupport, setShowSupport] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
+  const [showDailyReport, setShowDailyReport] = useState(false);
   const [showAdminChat, setShowAdminChat] = useState(false);
   const [chatInitialThreadId, setChatInitialThreadId] = useState<string | null>(
     null
@@ -380,6 +383,7 @@ export function KanbanApp() {
       showSupport ||
       showGuide ||
       showArchive ||
+      showDailyReport ||
       showAdminChat ||
       showOnboarding
   );
@@ -852,6 +856,17 @@ export function KanbanApp() {
             >
               <BarChart3 className="w-4 h-4" />
             </button>
+
+            {user.role === "admin" && (
+              <button
+                type="button"
+                onClick={() => setShowDailyReport(true)}
+                className="p-1.5 sm:p-2 rounded-full text-emerald-700 hover:bg-emerald-50 transition shrink-0"
+                title="Щоденний звіт (таблиці + Excel)"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+              </button>
+            )}
 
             {user.role === "admin" && (
               <button
@@ -1526,6 +1541,14 @@ export function KanbanApp() {
         <AnalyticsModal
           isAdmin={user.role === "admin"}
           onClose={() => setShowAnalytics(false)}
+        />
+      )}
+
+      {showDailyReport && user.role === "admin" && (
+        <DailyReportModal
+          tasks={tasks}
+          users={users}
+          onClose={() => setShowDailyReport(false)}
         />
       )}
 
