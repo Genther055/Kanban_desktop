@@ -20,20 +20,41 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 async function subscribeBrowserToPush(vapidPublicKey: string): Promise<boolean> {
-  const reg = await navigator.serviceWorker.ready;
+  let reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) {
+    reg = await navigator.serviceWorker.register("/sw.js");
+  }
+  reg = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<ServiceWorkerRegistration>((_, reject) =>
+      setTimeout(() => reject(new Error("SW timeout")), 8000)
+    ),
+  ]);
+  const appServerKey = urlBase64ToUint8Array(vapidPublicKey);
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
-    const appServerKey = urlBase64ToUint8Array(vapidPublicKey);
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: appServerKey.buffer as ArrayBuffer,
     });
   }
-  const res = await fetch("/api/push/subscribe", {
+  let res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(sub.toJSON()),
   });
+  if (!res.ok) {
+    await sub.unsubscribe().catch(() => {});
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: appServerKey.buffer as ArrayBuffer,
+    });
+    res = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sub.toJSON()),
+    });
+  }
   return res.ok;
 }
 

@@ -18,6 +18,7 @@ import {
   Users,
   Pause,
   Play,
+  MessageCircle,
 } from "lucide-react";
 import {
   DEPARTMENT_MAP,
@@ -49,6 +50,7 @@ interface TaskModalProps {
   handoffSource?: TaskWithUsers | null;
   autoStartVoice?: boolean;
   aiVoiceEnabled?: boolean;
+  onAskAboutTask?: (task: TaskWithUsers) => void;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -77,6 +79,7 @@ export function TaskModal({
   handoffSource,
   autoStartVoice = false,
   aiVoiceEnabled = false,
+  onAskAboutTask,
   onClose,
   onSaved,
 }: TaskModalProps) {
@@ -496,7 +499,23 @@ export function TaskModal({
 
               {task.description ? (
                 <p className="text-sm text-slate-700 whitespace-pre-wrap break-words bg-white/75 border border-slate-200/80 rounded-2xl p-3.5 leading-relaxed">
-                  {task.description}
+                  {task.description
+                    .split(/(https?:\/\/[^\s]+)/g)
+                    .map((part, idx) =>
+                      /^https?:\/\/[^\s]+$/.test(part) ? (
+                        <a
+                          key={idx}
+                          href={part}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:text-blue-800 underline break-all"
+                        >
+                          {part}
+                        </a>
+                      ) : (
+                        <React.Fragment key={idx}>{part}</React.Fragment>
+                      )
+                    )}
                 </p>
               ) : (
                 <p className="text-xs text-slate-400 italic">
@@ -720,7 +739,21 @@ export function TaskModal({
                 <div />
               )}
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-end">
+                {onAskAboutTask &&
+                  (currentUser.role !== "admin" ||
+                    task.assigned_to !== currentUser.id) && (
+                    <button
+                      type="button"
+                      onClick={() => onAskAboutTask(task)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      {currentUser.role === "admin"
+                        ? "Написати виконавцю"
+                        : "Уточнити в адміна"}
+                    </button>
+                  )}
                 <button
                   type="button"
                   onClick={() => setIsEditing(true)}
@@ -956,36 +989,23 @@ export function TaskModal({
                   />
                 </div>
 
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setAssigneeDeptFilter("all")}
-                    className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
-                      assigneeDeptFilter === "all"
-                        ? "bg-zinc-900 text-white"
-                        : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-100"
-                    }`}
+                {/* Department dropdown filter (replaces horizontal scroll pills) */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-600">
+                    Відділ
+                  </label>
+                  <select
+                    value={assigneeDeptFilter}
+                    onChange={(e) => setAssigneeDeptFilter(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    Усі відділи
-                  </button>
-                  {DEPARTMENTS.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => setAssigneeDeptFilter(d.id)}
-                      className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
-                        assigneeDeptFilter === d.id
-                          ? "bg-zinc-900 text-white"
-                          : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full"
-                        style={{ backgroundColor: d.color }}
-                      />
-                      {d.shortName}
-                    </button>
-                  ))}
+                    <option value="all">Усі відділи</option>
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {assigneeDeptFilter !== "all" && (
@@ -1004,7 +1024,7 @@ export function TaskModal({
                 )}
 
                 {/* Employee tap list */}
-                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 rounded-xl bg-white border border-slate-200">
+                <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 rounded-xl bg-white border border-slate-200">
                   {filteredPickerUsers.length === 0 ? (
                     <div className="p-3 text-center text-xs text-slate-400">
                       Нікого не знайдено
@@ -1018,7 +1038,7 @@ export function TaskModal({
                           key={u.id}
                           type="button"
                           onClick={() => toggleAssignee(u.id)}
-                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
+                          className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left transition ${
                             checked ? "bg-blue-50" : "hover:bg-slate-50"
                           }`}
                         >
@@ -1057,26 +1077,7 @@ export function TaskModal({
                 </div>
               </div>
 
-              {!multiDeptSelected ? (
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Дошка відділу
-                  </label>
-                  <select
-                    value={department}
-                    onChange={(e) =>
-                      setDepartment(e.target.value as DepartmentId)
-                    }
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {DEPARTMENTS.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
+              {multiDeptSelected && (
                 <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
                   Обрано працівників із різних відділів — задача автоматично
                   з&apos;явиться на дошці відділу кожного з них.

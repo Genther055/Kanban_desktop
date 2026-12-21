@@ -44,9 +44,15 @@ export function ProfileModal({
 
   async function handleEnablePush() {
     setPushStatus(null);
+    if (!("Notification" in window)) {
+      setPushStatus(
+        "Цей браузер не підтримує Push-сповіщення. На Android відкрийте сайт у Chrome, на iPhone — через «На екран Домой»."
+      );
+      return;
+    }
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
       setPushStatus(
-        "Щоб увімкнути сповіщення на iPhone, відкрийте додаток з іконки на робочому столі (через «На екран Домой»)."
+        "Щоб увімкнути сповіщення на iPhone, відкрийте додаток з іконки на робочому столі (через «На екран Домой»). На Android — відкрийте через Google Chrome."
       );
       return;
     }
@@ -57,39 +63,106 @@ export function ProfileModal({
       return;
     }
 
+    if (Notification.permission === "denied") {
+      setPushStatus(
+        "Сповіщення заблоковані в налаштуваннях пристрою. На Android: Налаштування → Додатки → Канбан (або Chrome) → Сповіщення → Дозволити. Після цього перезавантажте додаток."
+      );
+      return;
+    }
+
     try {
-      const perm = await Notification.requestPermission();
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
       if (perm !== "granted") {
         setPushStatus(
-          "Дозвіл на сповіщення не надано. Перевірте налаштування пристрою."
+          "Дозвіл на сповіщення не надано. На Android: Налаштування → Додатки → Канбан (або Chrome) → Сповіщення → Дозволити."
         );
         return;
       }
 
-      const reg = await navigator.serviceWorker.ready;
+      // На Android WebAPK / Chrome гарантуємо, що Service Worker зареєстрований і не зависає
+      let reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        reg = await navigator.serviceWorker.register("/sw.js");
+      }
+      reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<ServiceWorkerRegistration>((_, reject) =>
+          setTimeout(
+            () => reject(new Error("Service Worker не встиг запуститись")),
+            8000
+          )
+        ),
+      ]);
+
+      const appServerKey = urlBase64ToUint8Array(vapidPublicKey);
       let sub = await reg.pushManager.getSubscription();
       if (!sub) {
-        const appServerKey = urlBase64ToUint8Array(vapidPublicKey);
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: appServerKey.buffer as ArrayBuffer,
         });
       }
 
-      const res = await fetch("/api/push/subscribe", {
+      let res = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sub.toJSON()),
       });
 
+      // Якщо стара підписка невалідна — перестворюємо її начисто
+      if (!res.ok) {
+        await sub.unsubscribe().catch(() => {});
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey.buffer as ArrayBuffer,
+        });
+        res = await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sub.toJSON()),
+        });
+      }
+
       if (res.ok) {
         setPushStatus("✅ Push-сповіщення на цьому пристрої увімкнено!");
       } else {
-        setPushStatus("Не вдалося зберегти підписку на сервері.");
+        setPushStatus("Не вдалося зберегти підписку на сервері. Спробуйте ще раз.");
       }
     } catch (err) {
       console.error(err);
-      setPushStatus("Помилка підключення сповіщень.");
+      const detail = err instanceof Error ? err.message : "";
+      // Якщо ключ змінився або стара підписка конфліктує — спробуємо перепідписатись
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const oldSub = await reg?.pushManager.getSubscription();
+        if (oldSub && reg) {
+          await oldSub.unsubscribe();
+          const appServerKey = urlBase64ToUint8Array(vapidPublicKey);
+          const freshSub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appServerKey.buffer as ArrayBuffer,
+          });
+          const res = await fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(freshSub.toJSON()),
+          });
+          if (res.ok) {
+            setPushStatus("✅ Push-сповіщення на цьому пристрої увімкнено!");
+            return;
+          }
+        }
+      } catch {
+        // ignore retry error
+      }
+      setPushStatus(
+        detail
+          ? `Помилка підключення сповіщень: ${detail}`
+          : "Помилка підключення сповіщень. Перевірте, що сповіщення дозволені для Chrome/Канбан у налаштуваннях пристрою."
+      );
     }
   }
 

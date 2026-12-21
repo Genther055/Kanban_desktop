@@ -123,6 +123,7 @@ export function KanbanApp() {
   const [chatInitialThreadId, setChatInitialThreadId] = useState<string | null>(
     null
   );
+  const [chatInitialDraft, setChatInitialDraft] = useState("");
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingCheckedFor, setOnboardingCheckedFor] = useState<string | null>(
@@ -799,6 +800,7 @@ export function KanbanApp() {
               type="button"
               onClick={() => {
                 setChatInitialThreadId(null);
+                setChatInitialDraft("");
                 setShowAdminChat(true);
               }}
               className="relative p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
@@ -963,6 +965,7 @@ export function KanbanApp() {
               type="button"
               onClick={() => {
                 setChatInitialThreadId(null);
+                setChatInitialDraft("");
                 setShowAdminChat(true);
               }}
               className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition border ${
@@ -1481,6 +1484,14 @@ export function KanbanApp() {
           handoffSource={taskModal.handoffSource}
           autoStartVoice={taskModal.autoStartVoice}
           aiVoiceEnabled={aiVoiceEnabled}
+          onAskAboutTask={(t) => {
+            setTaskModal(null);
+            setChatInitialThreadId(
+              user.role === "admin" ? t.assigned_to : null
+            );
+            setChatInitialDraft(`📌 По задачі «${t.title}»: `);
+            setShowAdminChat(true);
+          }}
           onClose={() => setTaskModal(null)}
           onSaved={() => {
             fetchData(false);
@@ -1596,10 +1607,12 @@ export function KanbanApp() {
           users={users}
           aiVoiceEnabled={aiVoiceEnabled}
           initialThreadUserId={chatInitialThreadId}
+          initialDraft={chatInitialDraft}
           onUnreadChanged={(c) => setUnreadChatCount(c)}
           onClose={() => {
             setShowAdminChat(false);
             setChatInitialThreadId(null);
+            setChatInitialDraft("");
             fetchData(false);
           }}
         />

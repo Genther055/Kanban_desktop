@@ -40,6 +40,7 @@ interface AdminChatModalProps {
   users: SafeUser[];
   aiVoiceEnabled?: boolean;
   initialThreadUserId?: string | null;
+  initialDraft?: string;
   onUnreadChanged?: (count: number) => void;
   onClose: () => void;
 }
@@ -49,6 +50,7 @@ export function AdminChatModal({
   users,
   aiVoiceEnabled = false,
   initialThreadUserId = null,
+  initialDraft = "",
   onUnreadChanged,
   onClose,
 }: AdminChatModalProps) {
@@ -60,7 +62,7 @@ export function AdminChatModal({
     isAdmin ? initialThreadUserId : currentUser.id
   );
   const [search, setSearch] = useState("");
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
