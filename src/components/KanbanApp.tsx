@@ -696,7 +696,13 @@ export function KanbanApp() {
     const q = search.trim().toLowerCase();
     return activeTasks.filter((t) => {
       if (t.department !== selectedDept) return false;
-      if (onlyMine && user && t.assigned_to !== user.id) return false;
+      if (
+        onlyMine &&
+        user &&
+        t.assigned_to !== user.id &&
+        !t.assignee_ids?.includes(user.id)
+      )
+        return false;
       if (dateFilter === "today" && !isTodayIso(t.created_at)) return false;
       if (
         q &&

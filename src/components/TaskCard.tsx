@@ -47,7 +47,13 @@ export function TaskCard({
   onOpen,
   onDragStart,
 }: TaskCardProps) {
-  const isMine = task.assigned_to === currentUserId;
+  const isMine =
+    task.assigned_to === currentUserId ||
+    Boolean(task.assignee_ids?.includes(currentUserId));
+  const displayAssignees =
+    task.assignee_names && task.assignee_names.length > 1
+      ? task.assignee_names.join(", ")
+      : task.assignee_name;
   const isAssignedByOther = task.created_by !== task.assigned_to;
   const creatorDept = DEPARTMENT_MAP[task.creator_department];
   const isPaused = task.status === "in_progress" && Boolean(task.paused_at);
@@ -160,8 +166,8 @@ export function TaskCard({
               Пауза з {formatTimeShort(task.paused_at || null)}
             </span>
           )}
-          <span className="text-xs font-medium text-zinc-700 truncate max-w-[180px]">
-            {task.assignee_name}
+          <span className="text-xs font-medium text-zinc-700 truncate max-w-[220px]" title={displayAssignees}>
+            {displayAssignees}
           </span>
         </div>
         <span

@@ -526,10 +526,18 @@ export function TaskModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
-                <div className="text-slate-400 mb-0.5">Виконавець</div>
-                <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                <div className="text-slate-400 mb-0.5">
+                  {task.assignee_names && task.assignee_names.length > 1
+                    ? "Виконавці"
+                    : "Виконавець"}
+                </div>
+                <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
                   <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  {task.assignee_name}
+                  <span>
+                    {task.assignee_names && task.assignee_names.length > 1
+                      ? task.assignee_names.join(", ")
+                      : task.assignee_name}
+                  </span>
                 </div>
               </div>
 

@@ -77,6 +77,7 @@ export interface UpdateTaskInput {
 
 const ONBOARDING_SENTINEL = "__onboarding_v2_done__";
 const TASK_PAUSE_SENTINEL = "__task_pause_state__";
+const TASK_ASSIGNEES_SENTINEL = "__task_assignees__";
 const ADMIN_CHAT_SENTINEL = "__admin_chat_msg__";
 
 interface StoredChatPayload {
@@ -333,13 +334,21 @@ function writeLocalStore(data: LocalStoreData): void {
 function enrichTasks(
   tasks: TaskRecord[],
   users: UserRecord[],
-  pauseMap?: Map<string, TaskPauseState>
+  pauseMap?: Map<string, TaskPauseState>,
+  extraAssigneesMap?: Map<string, string[]>
 ): TaskWithUsers[] {
   const userMap = new Map(users.map((u) => [u.id, u]));
   return tasks.map((t) => {
     const creator = userMap.get(t.created_by);
     const assignee = userMap.get(t.assigned_to);
     const pause = pauseMap?.get(t.id);
+    const extras = extraAssigneesMap?.get(t.id) ?? [];
+    const allIds = Array.from(new Set([t.assigned_to, ...extras])).filter(
+      Boolean
+    );
+    const allNames = allIds.map(
+      (id) => userMap.get(id)?.full_name ?? "Невідомо"
+    );
     return {
       ...t,
       ...(pause
@@ -350,6 +359,8 @@ function enrichTasks(
             last_resumed_at: pause.last_resumed_at ?? null,
           }
         : {}),
+      assignee_ids: allIds,
+      assignee_names: allNames,
       creator_name: creator?.full_name ?? "Невідомо",
       creator_department: creator?.department ?? t.department,
       assignee_name: assignee?.full_name ?? "Невідомо",
@@ -711,12 +722,124 @@ export const db = {
     writeLocalStore(store);
   },
 
+  async getExtraAssigneesMap(): Promise<Map<string, string[]>> {
+    const map = new Map<string, string[]>();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("activity_logs")
+        .select("task_id, details, created_at")
+        .eq("task_title", TASK_ASSIGNEES_SENTINEL)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error || !data) return map;
+      for (const row of data as {
+        task_id: string | null;
+        details: string;
+      }[]) {
+        if (!row.task_id || map.has(row.task_id)) continue;
+        try {
+          const parsed = JSON.parse(row.details);
+          if (Array.isArray(parsed)) {
+            map.set(
+              row.task_id,
+              parsed.map((v) => String(v)).filter(Boolean)
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return map;
+    }
+    const store = readLocalStore();
+    for (const l of store.activity_logs ?? []) {
+      if (
+        l.task_title === TASK_ASSIGNEES_SENTINEL &&
+        l.task_id &&
+        !map.has(l.task_id)
+      ) {
+        try {
+          const parsed = JSON.parse(l.details);
+          if (Array.isArray(parsed)) {
+            map.set(
+              l.task_id,
+              parsed.map((v) => String(v)).filter(Boolean)
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return map;
+  },
+
+  async saveTaskExtraAssignees(
+    taskId: string,
+    department: DepartmentId,
+    actor: { id: string; full_name: string },
+    extraAssigneeIds: string[]
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    const serialized = JSON.stringify(extraAssigneeIds);
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabase();
+      const { data: existingRows } = await supabase
+        .from("activity_logs")
+        .select("id")
+        .eq("task_title", TASK_ASSIGNEES_SENTINEL)
+        .eq("task_id", taskId)
+        .limit(5);
+      if (existingRows && existingRows.length > 0) {
+        await supabase
+          .from("activity_logs")
+          .update({ details: serialized, created_at: now })
+          .eq("id", existingRows[0].id);
+        return;
+      }
+      await supabase.from("activity_logs").insert({
+        action: "created",
+        task_id: taskId,
+        task_title: TASK_ASSIGNEES_SENTINEL,
+        department,
+        actor_id: actor.id,
+        actor_name: actor.full_name,
+        details: serialized,
+        created_at: now,
+      });
+      return;
+    }
+    const store = readLocalStore();
+    if (!store.activity_logs) store.activity_logs = [];
+    const idx = store.activity_logs.findIndex(
+      (l) => l.task_title === TASK_ASSIGNEES_SENTINEL && l.task_id === taskId
+    );
+    if (idx !== -1) {
+      store.activity_logs[idx].details = serialized;
+      store.activity_logs[idx].created_at = now;
+    } else {
+      store.activity_logs.unshift({
+        id: crypto.randomUUID(),
+        action: "created",
+        task_id: taskId,
+        task_title: TASK_ASSIGNEES_SENTINEL,
+        department,
+        actor_id: actor.id,
+        actor_name: actor.full_name,
+        details: serialized,
+        created_at: now,
+      });
+    }
+    writeLocalStore(store);
+  },
+
   async listTasks(filters?: {
     department?: DepartmentId;
   }): Promise<TaskWithUsers[]> {
-    const [users, pauseMap] = await Promise.all([
+    const [users, pauseMap, extraAssigneesMap] = await Promise.all([
       this.listUsers(),
       this.getPauseStatesMap().catch(() => new Map<string, TaskPauseState>()),
+      this.getExtraAssigneesMap().catch(() => new Map<string, string[]>()),
     ]);
     if (isSupabaseConfigured()) {
       let query = getSupabase()
@@ -729,7 +852,12 @@ export const db = {
       }
       const { data, error } = await query;
       if (error) throw new Error(error.message);
-      return enrichTasks((data ?? []) as TaskRecord[], users, pauseMap);
+      return enrichTasks(
+        (data ?? []) as TaskRecord[],
+        users,
+        pauseMap,
+        extraAssigneesMap
+      );
     }
     const store = readLocalStore();
     let tasks = [...store.tasks];
@@ -740,7 +868,7 @@ export const db = {
       (a, b) =>
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
-    return enrichTasks(tasks, users, pauseMap);
+    return enrichTasks(tasks, users, pauseMap, extraAssigneesMap);
   },
 
   async getTaskById(id: string): Promise<TaskRecord | null> {

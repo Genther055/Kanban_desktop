@@ -43,7 +43,11 @@ export async function GET(request: Request) {
     const allowedDepts = new Set<string>(getUserDepartments(current));
 
     const tasks = allTasks.filter(
-      (t) => allowedDepts.has(t.department) || t.created_by === current.id
+      (t) =>
+        allowedDepts.has(t.department) ||
+        t.created_by === current.id ||
+        t.assigned_to === current.id ||
+        Boolean(t.assignee_ids?.includes(current.id))
     );
     return NextResponse.json(
       { tasks },
@@ -159,70 +163,83 @@ export async function POST(request: Request) {
     if (rawAssigneeIds.length > 1) {
       const allUsers = await db.listUsers();
       const userMap = new Map(allUsers.map((u) => [u.id, u]));
+      const primaryAssigneeId = rawAssigneeIds[0];
+      const extraAssigneeIds = rawAssigneeIds.slice(1);
+      const primaryUser = userMap.get(primaryAssigneeId);
       const explicitDept =
         typeof body?.department === "string" &&
         isValidDepartment(body.department)
           ? body.department
           : null;
+      const taskDept =
+        primaryUser?.department ?? explicitDept ?? current.department;
 
-      const allShareExplicitDept =
-        explicitDept !== null &&
-        rawAssigneeIds.every((uid) => {
-          const u = userMap.get(uid);
-          return u ? userHasDepartment(u, explicitDept) : false;
-        });
-
-      const multiInputs: CreateTaskInput[] = rawAssigneeIds.map((uid) => {
-        const targetUser = userMap.get(uid);
-        const taskDept =
-          allShareExplicitDept && explicitDept
-            ? explicitDept
-            : targetUser?.department ?? explicitDept ?? current.department;
-
-        return {
+      // Варіант А: створюємо 1 спільну картку, щоб не було дублів на дошці
+      const [created] = await db.createTasks([
+        {
           title,
           description: String(body?.description ?? "").trim(),
           department: taskDept,
           priority: body?.priority === "urgent" ? "urgent" : "normal",
           created_by: current.id,
-          assigned_to: uid,
+          assigned_to: primaryAssigneeId,
           source_task_id: body?.source_task_id || null,
           due_at: dueAt,
-        };
+        },
+      ]);
+
+      await db.saveTaskExtraAssignees(
+        created.id,
+        created.department,
+        { id: current.id, full_name: current.full_name },
+        extraAssigneeIds
+      );
+
+      const allAssigneeNames = rawAssigneeIds.map(
+        (id) => userMap.get(id)?.full_name ?? "Невідомо"
+      );
+
+      await db.createActivityLog({
+        action: "created",
+        task_id: created.id,
+        task_title: created.title,
+        department: created.department,
+        actor_id: current.id,
+        actor_name: current.full_name,
+        details: `Виконавці: ${allAssigneeNames.join(", ")}${created.priority === "urgent" ? " · Терміново" : ""}`,
       });
 
-      const createdList = await db.createTasks(multiInputs);
-
       await Promise.all(
-        createdList.map(async (task) => {
-          await db.createActivityLog({
-            action: "created",
-            task_id: task.id,
-            task_title: task.title,
-            department: task.department,
-            actor_id: current.id,
-            actor_name: current.full_name,
-            details: `Виконавець: ${task.assignee_name}${task.priority === "urgent" ? " · Терміново" : ""}`,
-          });
-          if (task.assigned_to !== current.id) {
-            await notifyTaskAssigned({
-              recipientUserId: task.assigned_to,
+        rawAssigneeIds
+          .filter((uid) => uid !== current.id)
+          .map((uid) =>
+            notifyTaskAssigned({
+              recipientUserId: uid,
               senderName: current.full_name,
               senderDepartment: current.department,
-              taskId: task.id,
-              taskTitle: task.title,
-              taskDepartment: task.department,
-              isUrgent: task.priority === "urgent",
-            });
-          }
-        })
+              taskId: created.id,
+              taskTitle: created.title,
+              taskDepartment: created.department,
+              isUrgent: created.priority === "urgent",
+            })
+          )
       );
 
       return NextResponse.json(
         {
-          tasks: createdList,
-          task: createdList[0],
-          count: createdList.length,
+          task: {
+            ...created,
+            assignee_ids: rawAssigneeIds,
+            assignee_names: allAssigneeNames,
+          },
+          tasks: [
+            {
+              ...created,
+              assignee_ids: rawAssigneeIds,
+              assignee_names: allAssigneeNames,
+            },
+          ],
+          count: 1,
         },
         { status: 201 }
       );

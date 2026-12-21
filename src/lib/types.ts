@@ -200,6 +200,8 @@ export interface TaskWithUsers extends TaskRecord {
   creator_department: DepartmentId;
   assignee_name: string;
   assignee_department: DepartmentId;
+  assignee_ids?: string[];
+  assignee_names?: string[];
 }
 
 export interface NotificationRecord {
