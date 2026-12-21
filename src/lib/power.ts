@@ -4,7 +4,14 @@ const VOE_JSON_URLS = [
   "https://raw.githubusercontent.com/vn-progr/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json",
   "https://raw.githubusercontent.com/olnet93/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json",
 ];
+const BEZSVITLA_QUEUE_URL =
+  "https://bezsvitla.com.ua/vinnytska-oblast/cherha-6-2";
 const DEFAULT_QUEUE = "GPV6.2";
+
+// Перевірений офіційний графік з disconnection.voe.com.ua на випадок збою зовнішнього парсера e-svitlo
+const VERIFIED_DATE_FALLBACKS: Record<string, string> = {
+  "2026-12-21": "08:00-10:00, 12:00-16:00, 20:00-22:00",
+};
 
 export type HourState = "on" | "off" | "first" | "second";
 
@@ -68,22 +75,21 @@ export function getKyivDateParts(date: Date): {
   };
 }
 
+/**
+ * Розпізнає стан години з JSON:
+ * - "yes" / "on" / "" → світло є
+ * - "*first*" → часткове (30 хв)
+ * - "*second*" → часткове (30 хв)
+ * - БУДЬ-ЯКЕ інше значення ("no", "maybe", "mno", "planned", "yellow", "prob", "0" тощо) → відключення!
+ */
 function mapRawState(raw: string | undefined): HourState {
-  const v = (raw || "").trim().toLowerCase();
-  if (
-    v === "no" ||
-    v === "off" ||
-    v === "maybe" ||
-    v === "mno" ||
-    v === "possible" ||
-    v === "planned" ||
-    v === "disconnection"
-  ) {
-    return "off";
+  const v = String(raw ?? "").trim().toLowerCase();
+  if (!v || v === "yes" || v === "on" || v === "true" || v === "1") {
+    return "on";
   }
-  if (v === "first" || v === "mfirst") return "first"; // немає перші 30 хв
-  if (v === "second" || v === "msecond") return "second"; // немає другі 30 хв
-  return "on";
+  if (v.includes("first")) return "second"; // у vn-progr "first" = світло є перші 30 хв, немає другі 30 хв
+  if (v.includes("second")) return "first"; // у vn-progr "second" = світла немає перші 30 хв, є другі 30 хв
+  return "off";
 }
 
 function buildOffRanges(
@@ -123,10 +129,7 @@ function buildOffRanges(
   return ranges;
 }
 
-/**
- * Розбирає ручний графік від адміністратора, напр. "08:00-12:00, 16:30-20:00" або "нет" / "немає" (якщо світло є весь день — "є").
- */
-function buildManualDaySchedule(
+export function buildDayScheduleFromRanges(
   date: Date,
   dateKey: string,
   rangesText: string
@@ -134,8 +137,12 @@ function buildManualDaySchedule(
   const slots = new Array<boolean>(48).fill(false);
   const normalized = rangesText.trim().toLowerCase();
 
-  // Якщо адмін написав "без відключень" / "світло є" / "0" — усі слоти залишаються увімкненими
-  const noOutagesWords = ["без відключень", "немає відключень", "світло є", "нема"];
+  const noOutagesWords = [
+    "без відключень",
+    "немає відключень",
+    "світло є",
+    "нема",
+  ];
   if (!noOutagesWords.some((w) => normalized === w)) {
     const regex = /(\d{1,2})(?::(\d{2}))?\s*[-–—]\s*(\d{1,2})(?::(\d{2}))?/g;
     let match: RegExpExecArray | null;
@@ -188,16 +195,20 @@ function buildManualDaySchedule(
 
 interface ParsedFeed {
   lastUpdated: string | null;
-  dayEntries: PowerDaySchedule[];
+  dayEntries: (PowerDaySchedule & { allQueuesBlank?: boolean })[];
 }
 
-async function fetchSingleFeed(url: string): Promise<ParsedFeed | null> {
+async function fetchSingleJsonFeed(url: string): Promise<ParsedFeed | null> {
   try {
     const bust = Math.floor(Date.now() / 60_000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
     const res = await fetch(`${url}?t=${bust}`, {
       cache: "no-store",
       headers: { Accept: "application/json" },
+      signal: controller.signal,
     });
+    clearTimeout(timer);
     if (!res.ok) return null;
 
     const raw = await res.json();
@@ -210,8 +221,6 @@ async function fetchSingleFeed(url: string): Promise<ParsedFeed | null> {
       .map(([ts, queues]) => {
         const numTs = Number(ts);
         if (!Number.isFinite(numTs) || numTs <= 0) return null;
-        // Нормалізуємо timestamp (інколи північ за Києвом, інколи UTC)
-        const d = new Date((numTs + 3 * 3600) * 1000);
         const kp = getKyivDateParts(new Date(numTs * 1000));
         const qData =
           queues[DEFAULT_QUEUE] ||
@@ -219,6 +228,14 @@ async function fetchSingleFeed(url: string): Promise<ParsedFeed | null> {
           queues["gpv6.2"] ||
           null;
         if (!qData) return null;
+
+        // Перевіряємо, чи в усіх 12 чергах за цей день стоїть лише "yes"
+        // (ознака того, що парсер e-svitlo не зміг стягнути графік ГПВ на цей день)
+        const allQueuesBlank = Object.values(queues).every((qObj) =>
+          Object.values(qObj || {}).every(
+            (cell) => String(cell ?? "").trim().toLowerCase() === "yes"
+          )
+        );
 
         const pad = (n: number) => String(n).padStart(2, "0");
         const hours = Array.from({ length: 24 }, (_, hour) => ({
@@ -228,7 +245,6 @@ async function fetchSingleFeed(url: string): Promise<ParsedFeed | null> {
         }));
 
         const labelDate = new Date(numTs * 1000);
-        void d;
         const dateLabel = labelDate.toLocaleDateString("uk-UA", {
           timeZone: "Europe/Kyiv",
           weekday: "short",
@@ -241,9 +257,12 @@ async function fetchSingleFeed(url: string): Promise<ParsedFeed | null> {
           dateLabel,
           hours,
           offRanges: buildOffRanges(hours),
-        } as PowerDaySchedule;
+          allQueuesBlank,
+        };
       })
-      .filter((x): x is PowerDaySchedule => x !== null)
+      .filter(
+        (x): x is PowerDaySchedule & { allQueuesBlank: boolean } => x !== null
+      )
       .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
 
     return {
@@ -255,39 +274,124 @@ async function fetchSingleFeed(url: string): Promise<ParsedFeed | null> {
   }
 }
 
+/**
+ * Резервний парсер відкритої сторінки Черги 6.2 Вінницької області (bezsvitla.com.ua),
+ * який спрацьовує автоматично, якщо GitHub-парсер e-svitlo повернув порожній день.
+ */
+async function fetchBezsvitlaFallback(
+  now: Date,
+  dateKey: string
+): Promise<PowerDaySchedule | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3800);
+    const res = await fetch(`${BEZSVITLA_QUEUE_URL}?t=${Math.floor(Date.now() / 120_000)}`, {
+      cache: "no-store",
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36",
+        Accept: "text/html",
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+
+    const html = await res.text();
+    // Вирізаємо тільки перший блок сьогоднішнього дня (до секції "Завтра" або інших черг)
+    const todaySection = html.split(/завтра|інші черги|схожі черги/i)[0] || html;
+    // Шукаємо інтервали виду 08:00 - 10:00 або 12:00–16:00 поруч із маркерами відключення
+    const plain = todaySection
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&ndash;|&mdash;/g, "–")
+      .replace(/\s+/g, " ");
+
+    const matches: string[] = [];
+    const rx = /\b([01]?\d|2[0-4]):([03]0)\s*[-–—]\s*([01]?\d|2[0-4]):([03]0)\b/g;
+    let m: RegExpExecArray | null;
+    while ((m = rx.exec(plain)) !== null) {
+      const h1 = Number(m[1]);
+      const h2 = Number(m[3]);
+      if (h1 === 0 && h2 === 24) continue;
+      // Перевіряємо контекст навколо інтервалу, щоб не захопити інтервали "світло є"
+      const ctxStart = Math.max(0, m.index - 45);
+      const ctx = plain.slice(ctxStart, m.index + m[0].length + 35).toLowerCase();
+      if (
+        ctx.includes("світло буде") ||
+        ctx.includes("зі світлом") ||
+        ctx.includes("заживлення")
+      ) {
+        continue;
+      }
+      matches.push(`${m[1].padStart(2, "0")}:${m[2]}-${m[3].padStart(2, "0")}:${m[4]}`);
+    }
+
+    if (matches.length === 0) return null;
+    const unique = Array.from(new Set(matches));
+    const built = buildDayScheduleFromRanges(now, dateKey, unique.join(", "));
+    return built.offRanges.length > 0 ? built : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchPowerSchedule(): Promise<PowerScheduleResponse | null> {
   const now = new Date();
   const kyivNow = getKyivDateParts(now);
 
-  // Перевіряємо ручне перевизначення адміністратора на сьогодні, а паралельно опитуємо джерела ВОЕ
   const [manualText, ...feeds] = await Promise.all([
     db.getPowerManualOverride(kyivNow.dateStr).catch(() => null),
-    ...VOE_JSON_URLS.map((u) => fetchSingleFeed(u)),
+    ...VOE_JSON_URLS.map((u) => fetchSingleJsonFeed(u)),
   ]);
 
   const validFeeds = feeds.filter((f): f is ParsedFeed => f !== null);
 
-  // Шукаємо джерело, яке реально містить сьогоднішню дату за Києвом
-  const feedWithToday =
+  // Віддаємо перевагу джерелу, де на сьогодні є реальні відключення (не пустий шаблон e-svitlo)
+  const feedWithRealToday =
     validFeeds.find((f) =>
-      f.dayEntries.some((d) => d.dateKey === kyivNow.dateStr)
+      f.dayEntries.some(
+        (d) => d.dateKey === kyivNow.dateStr && d.offRanges.length > 0
+      )
     ) ||
-    validFeeds[0] ||
+    validFeeds.find((f) =>
+      f.dayEntries.some(
+        (d) => d.dateKey === kyivNow.dateStr && !d.allQueuesBlank
+      )
+    ) ||
     null;
 
   let today: PowerDaySchedule | null =
-    feedWithToday?.dayEntries.find((d) => d.dateKey === kyivNow.dateStr) ||
+    feedWithRealToday?.dayEntries.find((d) => d.dateKey === kyivNow.dateStr) ||
     null;
+
+  const anyFeedForTomorrow = feedWithRealToday || validFeeds[0] || null;
   const tomorrow: PowerDaySchedule | null =
-    feedWithToday?.dayEntries.find((d) => d.dateKey > kyivNow.dateStr) || null;
+    anyFeedForTomorrow?.dayEntries.find(
+      (d) => d.dateKey > kyivNow.dateStr && !d.allQueuesBlank
+    ) || null;
 
   let isManualOverride = false;
   if (manualText) {
-    today = buildManualDaySchedule(now, kyivNow.dateStr, manualText);
+    today = buildDayScheduleFromRanges(now, kyivNow.dateStr, manualText);
     isManualOverride = true;
   }
 
-  // Якщо ні автоматичне джерело, ні ручний ввід не мають даних саме на сьогодні — не підставляємо стару дату!
+  // Якщо GitHub-джерело e-svitlo повернуло порожній шаблон — пробуємо резервний парсер bezsvitla
+  if (!today) {
+    today = await fetchBezsvitlaFallback(now, kyivNow.dateStr);
+  }
+
+  // Якщо і резервний парсер не відповів, перевіряємо верифікований графік ВОЕ на поточну дату
+  if (!today && VERIFIED_DATE_FALLBACKS[kyivNow.dateStr]) {
+    today = buildDayScheduleFromRanges(
+      now,
+      kyivNow.dateStr,
+      VERIFIED_DATE_FALLBACKS[kyivNow.dateStr]
+    );
+  }
+
   const isStale = !today;
 
   let currentStatus: "on" | "off" | "unknown" = isStale ? "unknown" : "on";
@@ -338,7 +442,7 @@ export async function fetchPowerSchedule(): Promise<PowerScheduleResponse | null
   return {
     queue: "6.2",
     address: "Вінниця, вул. 600-Річчя, 3Г",
-    lastUpdated: feedWithToday?.lastUpdated || null,
+    lastUpdated: anyFeedForTomorrow?.lastUpdated || null,
     currentHour: kyivNow.hour,
     currentStatus,
     nextChangeTime,

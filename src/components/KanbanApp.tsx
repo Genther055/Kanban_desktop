@@ -27,6 +27,7 @@ import {
   Flame,
   BookOpen,
   Archive,
+  MessageCircle,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -65,6 +66,7 @@ import { PowerScheduleBar } from "./PowerScheduleBar";
 import { GuideModal } from "./GuideModal";
 import { OnboardingTour } from "./OnboardingTour";
 import { ArchiveModal } from "./ArchiveModal";
+import { AdminChatModal } from "./AdminChatModal";
 
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
@@ -117,6 +119,11 @@ export function KanbanApp() {
   const [showSupport, setShowSupport] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
+  const [showAdminChat, setShowAdminChat] = useState(false);
+  const [chatInitialThreadId, setChatInitialThreadId] = useState<string | null>(
+    null
+  );
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingCheckedFor, setOnboardingCheckedFor] = useState<string | null>(
     null
@@ -245,6 +252,13 @@ export function KanbanApp() {
         } else {
           setSelectedDept(data.user.department);
         }
+        const chatParam = params.get("chat");
+        if (chatParam) {
+          if (data.user.role === "admin" && chatParam !== "open") {
+            setChatInitialThreadId(chatParam);
+          }
+          setShowAdminChat(true);
+        }
       } else {
         setUser(null);
         setOnboardingCheckedFor(null);
@@ -267,12 +281,13 @@ export function KanbanApp() {
         document.visibilityState === "visible" &&
         !showOnboardingRef.current;
       const ts = Date.now();
-      const [tasksRes, usersRes, notifRes] = await Promise.all([
+      const [tasksRes, usersRes, notifRes, chatRes] = await Promise.all([
         fetch(`/api/tasks?${canMarkSeen ? "seen=1&" : ""}t=${ts}`, {
           cache: "no-store",
         }),
         fetch(`/api/users?t=${ts}`, { cache: "no-store" }),
         fetch(`/api/notifications?t=${ts}`, { cache: "no-store" }),
+        fetch(`/api/chat?t=${ts}`, { cache: "no-store" }),
       ]);
       if (tasksRes.ok) {
         const d = await tasksRes.json();
@@ -286,6 +301,10 @@ export function KanbanApp() {
         const d = await notifRes.json();
         setNotifications(d.notifications || []);
         setUnreadCount(d.unreadCount || 0);
+      }
+      if (chatRes.ok) {
+        const d = await chatRes.json();
+        setUnreadChatCount(d.unreadCount || 0);
       }
     } finally {
       if (showSpinner) setRefreshing(false);
@@ -360,6 +379,7 @@ export function KanbanApp() {
       showSupport ||
       showGuide ||
       showArchive ||
+      showAdminChat ||
       showOnboarding
   );
 
@@ -581,6 +601,10 @@ export function KanbanApp() {
       setUnreadCount((c) => Math.max(0, c - 1));
     }
     setShowNotifications(false);
+    if (!n.task_id && n.title.startsWith("💬")) {
+      setShowAdminChat(true);
+      return;
+    }
     if (n.task_id) {
       const found = tasks.find((t) => t.id === n.task_id);
       if (found) {
@@ -773,6 +797,27 @@ export function KanbanApp() {
 
             <button
               type="button"
+              onClick={() => {
+                setChatInitialThreadId(null);
+                setShowAdminChat(true);
+              }}
+              className="relative p-1.5 sm:p-2 rounded-full text-zinc-700 hover:bg-white/70 transition shrink-0"
+              title={
+                user.role === "admin"
+                  ? "Чати з колегами"
+                  : "Написати адміністратору"
+              }
+            >
+              <MessageCircle className="w-4 h-4" />
+              {unreadChatCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                  {unreadChatCount > 9 ? "9+" : unreadChatCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               data-tour="notifications"
               onClick={() => setShowNotifications(true)}
               className="relative p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
@@ -910,6 +955,40 @@ export function KanbanApp() {
               {archivedTasks.length > 0 && (
                 <span className="text-[10px] font-semibold px-1.5 rounded-full bg-zinc-900/8 text-zinc-600">
                   {archivedTasks.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setChatInitialThreadId(null);
+                setShowAdminChat(true);
+              }}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition border ${
+                unreadChatCount > 0
+                  ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                  : "bg-white/70 text-zinc-800 hover:bg-white border-zinc-200"
+              }`}
+              title={
+                user.role === "admin"
+                  ? "Листування з працівниками"
+                  : "Написати уточнення адміністратору"
+              }
+            >
+              <MessageCircle className="w-3 h-3 shrink-0" />
+              <span>
+                {user.role === "admin" ? "Чати з колегами" : "Чат з адміном"}
+              </span>
+              {unreadChatCount > 0 && (
+                <span
+                  className={`text-[10px] font-bold px-1.5 rounded-full ${
+                    unreadChatCount > 0
+                      ? "bg-white text-rose-600"
+                      : "bg-rose-600 text-white"
+                  }`}
+                >
+                  {unreadChatCount}
                 </span>
               )}
             </button>
@@ -1508,6 +1587,21 @@ export function KanbanApp() {
           aiVoiceEnabled={aiVoiceEnabled}
           onClose={() => setShowSupport(false)}
           onSubmitted={(msg) => showToast(msg)}
+        />
+      )}
+
+      {showAdminChat && (
+        <AdminChatModal
+          currentUser={user}
+          users={users}
+          aiVoiceEnabled={aiVoiceEnabled}
+          initialThreadUserId={chatInitialThreadId}
+          onUnreadChanged={(c) => setUnreadChatCount(c)}
+          onClose={() => {
+            setShowAdminChat(false);
+            setChatInitialThreadId(null);
+            fetchData(false);
+          }}
         />
       )}
 

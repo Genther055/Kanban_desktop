@@ -151,6 +151,112 @@ export async function notifyAdminsSupportTicket(params: {
   );
 }
 
+export async function notifyChatMessage(params: {
+  senderId: string;
+  senderName: string;
+  senderRole: "admin" | "employee";
+  senderDepartment: DepartmentId;
+  threadUserId: string;
+  text: string;
+}): Promise<void> {
+  const vapidReady = ensureVapid();
+  const preview =
+    params.text.length > 140 ? `${params.text.slice(0, 140)}...` : params.text;
+
+  if (params.senderRole !== "admin") {
+    // Працівник написав адміністраторам
+    const allUsers = await db.listUsers();
+    const admins = allUsers.filter(
+      (u) => u.is_active && u.role === "admin" && u.id !== params.senderId
+    );
+    const deptName =
+      DEPARTMENT_MAP[params.senderDepartment]?.name ?? params.senderDepartment;
+    const title = `💬 Повідомлення: ${params.senderName} (${deptName})`;
+
+    await Promise.all(
+      admins.map(async (admin) => {
+        await db.createNotification({
+          user_id: admin.id,
+          task_id: null,
+          title,
+          body: preview,
+        });
+
+        if (vapidReady) {
+          const subs = await db.getPushSubscriptionsForUser(admin.id);
+          await Promise.all(
+            subs.map(async (sub) => {
+              try {
+                await webpush.sendNotification(
+                  {
+                    endpoint: sub.endpoint,
+                    keys: { p256dh: sub.p256dh, auth: sub.auth },
+                  },
+                  JSON.stringify({
+                    title,
+                    body: preview,
+                    url: `/?chat=${params.threadUserId}`,
+                  })
+                );
+              } catch (err: unknown) {
+                const statusCode =
+                  typeof err === "object" &&
+                  err !== null &&
+                  "statusCode" in err
+                    ? (err as { statusCode?: number }).statusCode
+                    : undefined;
+                if (statusCode === 404 || statusCode === 410) {
+                  await db.removePushSubscription(sub.endpoint);
+                }
+              }
+            })
+          );
+        }
+      })
+    );
+  } else {
+    // Адміністратор відповів працівнику
+    if (params.threadUserId === params.senderId) return;
+    const title = `💬 Адміністратор (${params.senderName})`;
+
+    await db.createNotification({
+      user_id: params.threadUserId,
+      task_id: null,
+      title,
+      body: preview,
+    });
+
+    if (vapidReady) {
+      const subs = await db.getPushSubscriptionsForUser(params.threadUserId);
+      await Promise.all(
+        subs.map(async (sub) => {
+          try {
+            await webpush.sendNotification(
+              {
+                endpoint: sub.endpoint,
+                keys: { p256dh: sub.p256dh, auth: sub.auth },
+              },
+              JSON.stringify({
+                title,
+                body: preview,
+                url: "/?chat=open",
+              })
+            );
+          } catch (err: unknown) {
+            const statusCode =
+              typeof err === "object" && err !== null && "statusCode" in err
+                ? (err as { statusCode?: number }).statusCode
+                : undefined;
+            if (statusCode === 404 || statusCode === 410) {
+              await db.removePushSubscription(sub.endpoint);
+            }
+          }
+        })
+      );
+    }
+  }
+}
+
 export async function sendTestNotification(userId: string): Promise<{
   pushSent: number;
   subscriptionsFound: number;

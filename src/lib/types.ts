@@ -248,6 +248,19 @@ export interface SupportTicketRecord {
   resolved_at: string | null;
 }
 
+export interface AdminChatMessage {
+  id: string;
+  thread_user_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: UserRole;
+  department: DepartmentId;
+  text: string;
+  read_by_admin: boolean;
+  read_by_user: boolean;
+  created_at: string;
+}
+
 export function isValidDepartment(val: string): val is DepartmentId {
   return val in DEPARTMENT_MAP;
 }

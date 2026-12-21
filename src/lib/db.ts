@@ -5,6 +5,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
   ActivityAction,
   ActivityLogRecord,
+  AdminChatMessage,
   DepartmentId,
   NotificationRecord,
   PushSubscriptionRecord,
@@ -76,6 +77,43 @@ export interface UpdateTaskInput {
 
 const ONBOARDING_SENTINEL = "__onboarding_v2_done__";
 const TASK_PAUSE_SENTINEL = "__task_pause_state__";
+const ADMIN_CHAT_SENTINEL = "__admin_chat_msg__";
+
+interface StoredChatPayload {
+  text: string;
+  sender_role: UserRole;
+  read_by_admin: boolean;
+  read_by_user: boolean;
+}
+
+function parseChatRow(row: ActivityLogRecord): AdminChatMessage | null {
+  if (!row.task_id) return null;
+  try {
+    const p = JSON.parse(row.details) as Partial<StoredChatPayload>;
+    if (!p || typeof p.text !== "string") return null;
+    const role: UserRole = p.sender_role === "admin" ? "admin" : "employee";
+    return {
+      id: row.id,
+      thread_user_id: row.task_id,
+      sender_id: row.actor_id,
+      sender_name: row.actor_name,
+      sender_role: role,
+      department: row.department,
+      text: p.text,
+      read_by_admin:
+        typeof p.read_by_admin === "boolean"
+          ? p.read_by_admin
+          : role === "admin",
+      read_by_user:
+        typeof p.read_by_user === "boolean"
+          ? p.read_by_user
+          : role !== "admin",
+      created_at: row.created_at,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function parsePauseState(raw?: string | null): TaskPauseState | null {
   if (!raw) return null;
@@ -1347,5 +1385,170 @@ export const db = {
     };
     writeLocalStore(store);
     return store.support_tickets[idx];
+  },
+
+  // ==================== ADMIN ↔ COLLEAGUE CHAT ====================
+
+  async listAdminChatMessages(
+    threadUserId?: string
+  ): Promise<AdminChatMessage[]> {
+    if (isSupabaseConfigured()) {
+      let query = getSupabase()
+        .from("activity_logs")
+        .select("*")
+        .eq("task_title", ADMIN_CHAT_SENTINEL)
+        .order("created_at", { ascending: false })
+        .limit(600);
+      if (threadUserId) {
+        query = query.eq("task_id", threadUserId);
+      }
+      const { data, error } = await query;
+      if (error || !data) return [];
+      const msgs = (data as ActivityLogRecord[])
+        .map(parseChatRow)
+        .filter((x): x is AdminChatMessage => x !== null)
+        .reverse();
+      return msgs;
+    }
+    const store = readLocalStore();
+    return (store.activity_logs ?? [])
+      .filter(
+        (l) =>
+          l.task_title === ADMIN_CHAT_SENTINEL &&
+          (!threadUserId || l.task_id === threadUserId)
+      )
+      .map(parseChatRow)
+      .filter((x): x is AdminChatMessage => x !== null)
+      .sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
+  },
+
+  async createAdminChatMessage(input: {
+    thread_user_id: string;
+    sender_id: string;
+    sender_name: string;
+    sender_role: UserRole;
+    department: DepartmentId;
+    text: string;
+  }): Promise<AdminChatMessage> {
+    const now = new Date().toISOString();
+    const payload: StoredChatPayload = {
+      text: input.text.trim(),
+      sender_role: input.sender_role,
+      read_by_admin: input.sender_role === "admin",
+      read_by_user: input.sender_role !== "admin",
+    };
+    const serialized = JSON.stringify(payload);
+
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("activity_logs")
+        .insert({
+          action: "created",
+          task_id: input.thread_user_id,
+          task_title: ADMIN_CHAT_SENTINEL,
+          department: input.department,
+          actor_id: input.sender_id,
+          actor_name: input.sender_name,
+          details: serialized,
+          created_at: now,
+        })
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      const parsed = parseChatRow(data as ActivityLogRecord);
+      if (!parsed) throw new Error("Не вдалося зберегти повідомлення");
+      return parsed;
+    }
+
+    const store = readLocalStore();
+    if (!store.activity_logs) store.activity_logs = [];
+    const rec: ActivityLogRecord = {
+      id: crypto.randomUUID(),
+      action: "created",
+      task_id: input.thread_user_id,
+      task_title: ADMIN_CHAT_SENTINEL,
+      department: input.department,
+      actor_id: input.sender_id,
+      actor_name: input.sender_name,
+      details: serialized,
+      created_at: now,
+    };
+    store.activity_logs.unshift(rec);
+    writeLocalStore(store);
+    return parseChatRow(rec)!;
+  },
+
+  async markAdminChatThreadRead(
+    threadUserId: string,
+    readerRole: UserRole
+  ): Promise<void> {
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabase();
+      const { data } = await supabase
+        .from("activity_logs")
+        .select("*")
+        .eq("task_title", ADMIN_CHAT_SENTINEL)
+        .eq("task_id", threadUserId)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!data) return;
+
+      const toUpdate: { id: string; details: string }[] = [];
+      for (const row of data as ActivityLogRecord[]) {
+        const msg = parseChatRow(row);
+        if (!msg) continue;
+        const needsUpdate =
+          readerRole === "admin" ? !msg.read_by_admin : !msg.read_by_user;
+        if (needsUpdate) {
+          const updatedPayload: StoredChatPayload = {
+            text: msg.text,
+            sender_role: msg.sender_role,
+            read_by_admin: readerRole === "admin" ? true : msg.read_by_admin,
+            read_by_user: readerRole !== "admin" ? true : msg.read_by_user,
+          };
+          toUpdate.push({
+            id: row.id,
+            details: JSON.stringify(updatedPayload),
+          });
+        }
+      }
+
+      await Promise.all(
+        toUpdate.map((item) =>
+          supabase
+            .from("activity_logs")
+            .update({ details: item.details })
+            .eq("id", item.id)
+        )
+      );
+      return;
+    }
+
+    const store = readLocalStore();
+    let changed = false;
+    for (const row of store.activity_logs ?? []) {
+      if (
+        row.task_title === ADMIN_CHAT_SENTINEL &&
+        row.task_id === threadUserId
+      ) {
+        const msg = parseChatRow(row);
+        if (!msg) continue;
+        const needsUpdate =
+          readerRole === "admin" ? !msg.read_by_admin : !msg.read_by_user;
+        if (needsUpdate) {
+          row.details = JSON.stringify({
+            text: msg.text,
+            sender_role: msg.sender_role,
+            read_by_admin: readerRole === "admin" ? true : msg.read_by_admin,
+            read_by_user: readerRole !== "admin" ? true : msg.read_by_user,
+          });
+          changed = true;
+        }
+      }
+    }
+    if (changed) writeLocalStore(store);
   },
 };
