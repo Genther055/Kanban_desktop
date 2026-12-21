@@ -136,7 +136,7 @@ export interface UserRecord {
   full_name: string;
   position?: string | null;
   department: DepartmentId;
-  secondary_department: DepartmentId | null;
+  secondary_department: string | null;
   role: UserRole;
   telegram_chat_id: string | null;
   is_active: boolean;
@@ -150,7 +150,7 @@ export interface SafeUser {
   full_name: string;
   position?: string | null;
   department: DepartmentId;
-  secondary_department: DepartmentId | null;
+  secondary_department: string | null;
   role: UserRole;
   telegram_chat_id: string | null;
   is_active: boolean;
@@ -163,7 +163,14 @@ export interface DirectoryUser {
   id: string;
   full_name: string;
   department: DepartmentId;
-  secondary_department: DepartmentId | null;
+  secondary_department: string | null;
+}
+
+export interface TaskPauseState {
+  paused_at: string | null;
+  paused_total_ms: number;
+  last_paused_at?: string | null;
+  last_resumed_at?: string | null;
 }
 
 export interface TaskRecord {
@@ -181,6 +188,10 @@ export interface TaskRecord {
   seen_at?: string | null;
   started_at: string | null;
   completed_at: string | null;
+  paused_at?: string | null;
+  paused_total_ms?: number;
+  last_paused_at?: string | null;
+  last_resumed_at?: string | null;
   updated_at: string;
 }
 
@@ -239,6 +250,66 @@ export interface SupportTicketRecord {
 
 export function isValidDepartment(val: string): val is DepartmentId {
   return val in DEPARTMENT_MAP;
+}
+
+export function parseExtraDepartments(
+  raw?: string | null,
+  excludePrimary?: DepartmentId
+): DepartmentId[] {
+  if (!raw) return [];
+  const seen = new Set<DepartmentId>();
+  for (const part of raw.split(",")) {
+    const clean = part.trim();
+    if (isValidDepartment(clean) && clean !== excludePrimary) {
+      seen.add(clean);
+    }
+  }
+  return Array.from(seen);
+}
+
+export function serializeExtraDepartments(
+  input: unknown,
+  excludePrimary?: DepartmentId
+): string | null {
+  if (input === null || input === undefined || input === "") return null;
+  const parts: string[] = Array.isArray(input)
+    ? input.map((v) => String(v ?? ""))
+    : typeof input === "string"
+      ? input.split(",")
+      : [];
+  const seen = new Set<DepartmentId>();
+  for (const p of parts) {
+    const clean = p.trim();
+    if (isValidDepartment(clean) && clean !== excludePrimary) {
+      seen.add(clean);
+    }
+  }
+  return seen.size > 0 ? Array.from(seen).join(",") : null;
+}
+
+export function getUserDepartments(user: {
+  department: DepartmentId;
+  secondary_department?: string | null;
+}): DepartmentId[] {
+  const seen = new Set<DepartmentId>([user.department]);
+  for (const d of parseExtraDepartments(
+    user.secondary_department,
+    user.department
+  )) {
+    seen.add(d);
+  }
+  return Array.from(seen);
+}
+
+export function userHasDepartment(
+  user: {
+    department: DepartmentId;
+    secondary_department?: string | null;
+  },
+  dept: DepartmentId
+): boolean {
+  if (user.department === dept) return true;
+  return parseExtraDepartments(user.secondary_department).includes(dept);
 }
 
 export function isValidStatus(val: string): val is TaskStatus {

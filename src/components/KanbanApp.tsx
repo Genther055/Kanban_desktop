@@ -33,11 +33,14 @@ import {
   DEPARTMENT_MAP,
   DEPARTMENTS,
   DepartmentId,
+  getUserDepartments,
   isValidDepartment,
   NotificationRecord,
+  parseExtraDepartments,
   SafeUser,
   TaskStatus,
   TaskWithUsers,
+  userHasDepartment,
 } from "@/lib/types";
 import { formatTimeShort, isTaskArchived, isTodayIso } from "@/lib/time";
 import {
@@ -230,10 +233,7 @@ export function KanbanApp() {
         setUser(data.user);
         setOnboardingCompleted(Boolean(data.onboardingCompleted));
         setOnboardingCheckedFor(data.user.id);
-        const allowed = new Set<DepartmentId>([data.user.department]);
-        if (data.user.secondary_department) {
-          allowed.add(data.user.secondary_department);
-        }
+        const allowed = new Set<DepartmentId>(getUserDepartments(data.user));
         const params = new URLSearchParams(window.location.search);
         const deptParam = params.get("dept");
         if (
@@ -511,6 +511,34 @@ export function KanbanApp() {
     }
   }
 
+  async function handlePauseAction(
+    taskId: string,
+    action: "pause" | "resume" | "adjust_resume",
+    resumedAtIso?: string
+  ) {
+    const res = await fetch(`/api/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pause_action: action,
+        ...(resumedAtIso ? { resumed_at: resumedAtIso } : {}),
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.task) {
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
+      } else {
+        fetchData(false);
+      }
+      if (action === "pause") showToast("Задачу поставлено на паузу");
+      else if (action === "resume") showToast("Виконання задачі продовжено");
+      else showToast("Час продовження оновлено");
+    } else {
+      fetchData(false);
+    }
+  }
+
   // Drag & Drop handlers (desktop)
   function handleDragStart(e: React.DragEvent, taskId: string) {
     e.dataTransfer.setData("text/plain", taskId);
@@ -567,9 +595,8 @@ export function KanbanApp() {
   const visibleDepartments = useMemo(() => {
     if (!user) return DEPARTMENTS;
     if (user.role === "admin") return DEPARTMENTS;
-    return DEPARTMENTS.filter(
-      (d) => d.id === user.department || d.id === user.secondary_department
-    );
+    const allowed = new Set<DepartmentId>(getUserDepartments(user));
+    return DEPARTMENTS.filter((d) => allowed.has(d.id));
   }, [user]);
 
   // Відокремлюємо активні задачі дошки від архіву (готові > 24 год)
@@ -596,13 +623,15 @@ export function KanbanApp() {
 
   // Працівники поточного відділу та скільки з них зараз у мережі
   const deptTeamStats = useMemo(() => {
-    const members = users.filter(
-      (u) =>
-        u.is_active &&
-        u.username !== "admin" &&
-        (u.department === selectedDept ||
-          u.secondary_department === selectedDept)
-    );
+    const members = users.filter((u) => {
+      if (!u.is_active || u.username === "admin") return false;
+      if (u.department === selectedDept) return true;
+      const extras = parseExtraDepartments(
+        u.secondary_department,
+        u.department
+      );
+      return extras.length <= 2 && userHasDepartment(u, selectedDept);
+    });
     const online = members.filter((u) => isUserOnline(u.last_seen_at)).length;
     return { total: members.length, online };
   }, [users, selectedDept]);
@@ -1280,6 +1309,7 @@ export function KanbanApp() {
                     task={task}
                     currentUserId={user.id}
                     onMove={handleMoveTask}
+                    onPauseAction={handlePauseAction}
                     onOpen={handleOpenTask}
                   />
                 ))
@@ -1333,6 +1363,7 @@ export function KanbanApp() {
                             task={task}
                             currentUserId={user.id}
                             onMove={handleMoveTask}
+                            onPauseAction={handlePauseAction}
                             onOpen={handleOpenTask}
                             onDragStart={handleDragStart}
                           />

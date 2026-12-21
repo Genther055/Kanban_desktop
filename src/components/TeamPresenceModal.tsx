@@ -5,8 +5,10 @@ import { X, Users } from "lucide-react";
 import {
   DEPARTMENT_MAP,
   DepartmentId,
+  parseExtraDepartments,
   SafeUser,
   TaskWithUsers,
+  userHasDepartment,
 } from "@/lib/types";
 import { formatPresenceLabel, isUserOnline } from "@/lib/time";
 
@@ -30,12 +32,15 @@ export function TeamPresenceModal({
   const deptInfo = DEPARTMENT_MAP[department];
 
   const members = useMemo(() => {
-    const list = users.filter(
-      (u) =>
-        u.is_active &&
-        u.username !== "admin" &&
-        (u.department === department || u.secondary_department === department)
-    );
+    const list = users.filter((u) => {
+      if (!u.is_active || u.username === "admin") return false;
+      if (u.department === department) return true;
+      const extras = parseExtraDepartments(
+        u.secondary_department,
+        u.department
+      );
+      return extras.length <= 2 && userHasDepartment(u, department);
+    });
 
     return list
       .map((u) => {

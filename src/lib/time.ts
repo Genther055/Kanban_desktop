@@ -43,7 +43,11 @@ export function formatDuration(
   if (!startIso) return "";
   const start = new Date(startIso).getTime();
   const end = endIso ? new Date(endIso).getTime() : Date.now();
-  const diffMin = Math.max(0, Math.round((end - start) / 60_000));
+  return formatMsDuration(Math.max(0, end - start));
+}
+
+export function formatMsDuration(ms: number): string {
+  const diffMin = Math.max(0, Math.round(ms / 60_000));
   if (diffMin < 1) return "< 1 хв";
   if (diffMin < 60) return `${diffMin} хв`;
   const hours = Math.floor(diffMin / 60);
@@ -54,6 +58,24 @@ export function formatDuration(
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
   return remHours > 0 ? `${days} д ${remHours} год` : `${days} д`;
+}
+
+export function getNetWorkMs(task: {
+  started_at: string | null;
+  created_at: string;
+  completed_at?: string | null;
+  paused_at?: string | null;
+  paused_total_ms?: number;
+}): number {
+  const startIso = task.started_at || task.created_at;
+  const startMs = new Date(startIso).getTime();
+  const endMs = task.completed_at
+    ? new Date(task.completed_at).getTime()
+    : task.paused_at
+      ? new Date(task.paused_at).getTime()
+      : Date.now();
+  const gross = Math.max(0, endMs - startMs);
+  return Math.max(0, gross - (task.paused_total_ms || 0));
 }
 
 export function isSameDay(a: Date, b: Date): boolean {

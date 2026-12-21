@@ -6,8 +6,11 @@ import {
   DEPARTMENT_MAP,
   isValidDepartment,
   isValidStatus,
+  TaskPauseState,
   TaskStatus,
+  userHasDepartment,
 } from "@/lib/types";
+import { formatTimeShort } from "@/lib/time";
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "Виконати",
@@ -51,6 +54,162 @@ export async function PATCH(
       return NextResponse.json({ task: currentTask });
     }
 
+    // Пауза, продовження роботи або коригування часу продовження після паузи
+    if (
+      body.pause_action === "pause" ||
+      body.pause_action === "resume" ||
+      body.pause_action === "adjust_resume"
+    ) {
+      const nowIso = new Date().toISOString();
+      const nowMs = Date.now();
+      const actor = { id: current.id, full_name: current.full_name };
+
+      if (body.pause_action === "pause") {
+        if (existing.status !== "in_progress") {
+          return NextResponse.json(
+            { error: "Поставити на паузу можна лише задачу в роботі" },
+            { status: 400 }
+          );
+        }
+        if (!existing.paused_at) {
+          const nextPauseState: TaskPauseState = {
+            paused_at: nowIso,
+            paused_total_ms: existing.paused_total_ms || 0,
+            last_paused_at: nowIso,
+            last_resumed_at: null,
+          };
+          await db.saveTaskPauseState(
+            id,
+            existing.department,
+            actor,
+            nextPauseState
+          );
+          await db.createActivityLog({
+            action: "moved",
+            task_id: existing.id,
+            task_title: existing.title,
+            department: existing.department,
+            actor_id: current.id,
+            actor_name: current.full_name,
+            details: `В роботі → На паузі (${formatTimeShort(nowIso)})`,
+          });
+        }
+        const all = await db.listTasks({ department: existing.department });
+        return NextResponse.json({
+          task: all.find((t) => t.id === id) ?? null,
+        });
+      }
+
+      if (body.pause_action === "resume") {
+        if (!existing.paused_at) {
+          const all = await db.listTasks({ department: existing.department });
+          return NextResponse.json({
+            task: all.find((t) => t.id === id) ?? null,
+          });
+        }
+        const pausedAtMs = new Date(existing.paused_at).getTime();
+        let resumedMs = nowMs;
+        let hasCustomTime = false;
+        if (typeof body.resumed_at === "string" && body.resumed_at.trim()) {
+          const parsed = new Date(body.resumed_at).getTime();
+          if (!Number.isNaN(parsed)) {
+            resumedMs = Math.min(nowMs, Math.max(pausedAtMs, parsed));
+            hasCustomTime = true;
+          }
+        }
+        const resumedIso = new Date(resumedMs).toISOString();
+        const addedMs = Math.max(0, resumedMs - pausedAtMs);
+        const nextPauseState: TaskPauseState = {
+          paused_at: null,
+          paused_total_ms: (existing.paused_total_ms || 0) + addedMs,
+          last_paused_at: existing.paused_at,
+          last_resumed_at: resumedIso,
+        };
+        await db.saveTaskPauseState(
+          id,
+          existing.department,
+          actor,
+          nextPauseState
+        );
+        await db.createActivityLog({
+          action: "moved",
+          task_id: existing.id,
+          task_title: existing.title,
+          department: existing.department,
+          actor_id: current.id,
+          actor_name: current.full_name,
+          details: hasCustomTime
+            ? `На паузі → Продовжено (вказано час продовження: ${formatTimeShort(resumedIso)})`
+            : `На паузі → Продовжено (${formatTimeShort(resumedIso)})`,
+        });
+        const all = await db.listTasks({ department: existing.department });
+        return NextResponse.json({
+          task: all.find((t) => t.id === id) ?? null,
+        });
+      }
+
+      if (body.pause_action === "adjust_resume") {
+        if (
+          !existing.last_paused_at ||
+          !existing.last_resumed_at ||
+          typeof body.resumed_at !== "string" ||
+          !body.resumed_at.trim()
+        ) {
+          return NextResponse.json(
+            { error: "Немає завершеної паузи для зміни часу продовження" },
+            { status: 400 }
+          );
+        }
+        const parsed = new Date(body.resumed_at).getTime();
+        if (Number.isNaN(parsed)) {
+          return NextResponse.json(
+            { error: "Некоректний час продовження" },
+            { status: 400 }
+          );
+        }
+        const lastPausedMs = new Date(existing.last_paused_at).getTime();
+        const oldResumedMs = new Date(existing.last_resumed_at).getTime();
+        const maxMs = existing.completed_at
+          ? new Date(existing.completed_at).getTime()
+          : nowMs;
+        const newResumedMs = Math.min(maxMs, Math.max(lastPausedMs, parsed));
+        const newResumedIso = new Date(newResumedMs).toISOString();
+
+        const oldSpan = Math.max(0, oldResumedMs - lastPausedMs);
+        const newSpan = Math.max(0, newResumedMs - lastPausedMs);
+        const newTotal = Math.max(
+          0,
+          (existing.paused_total_ms || 0) - oldSpan + newSpan
+        );
+
+        const nextPauseState: TaskPauseState = {
+          paused_at: existing.paused_at ?? null,
+          paused_total_ms: newTotal,
+          last_paused_at: existing.last_paused_at,
+          last_resumed_at: newResumedIso,
+        };
+        await db.saveTaskPauseState(
+          id,
+          existing.department,
+          actor,
+          nextPauseState
+        );
+        await db.createActivityLog({
+          action: "moved",
+          task_id: existing.id,
+          task_title: existing.title,
+          department: existing.department,
+          actor_id: current.id,
+          actor_name: current.full_name,
+          details: `Скориговано час продовження після паузи: ${formatTimeShort(existing.last_resumed_at)} → ${formatTimeShort(newResumedIso)}`,
+        });
+        const all = await db.listTasks({ department: existing.department });
+        return NextResponse.json({
+          task: all.find((t) => t.id === id) ?? null,
+        });
+      }
+    }
+
     const updates: UpdateTaskInput = {};
     const now = new Date().toISOString();
 
@@ -90,6 +249,25 @@ export async function PATCH(
 
     if (typeof body.status === "string" && isValidStatus(body.status)) {
       updates.status = body.status;
+      // Якщо задача була на паузі в момент переміщення у «Готово» або «Виконати» — закриваємо паузу
+      if (
+        existing.paused_at &&
+        (body.status === "done" || body.status === "todo")
+      ) {
+        const pausedAtMs = new Date(existing.paused_at).getTime();
+        const addedMs = Math.max(0, new Date(now).getTime() - pausedAtMs);
+        await db.saveTaskPauseState(
+          id,
+          existing.department,
+          { id: current.id, full_name: current.full_name },
+          {
+            paused_at: null,
+            paused_total_ms: (existing.paused_total_ms || 0) + addedMs,
+            last_paused_at: existing.paused_at,
+            last_resumed_at: now,
+          }
+        );
+      }
       if (body.status === "todo") {
         updates.completed_at = null;
       } else if (body.status === "in_progress") {
@@ -255,9 +433,7 @@ export async function DELETE(
       );
     }
 
-    const allowedDept =
-      existing.department === current.department ||
-      existing.department === current.secondary_department;
+    const allowedDept = userHasDepartment(current, existing.department);
 
     if (
       current.role !== "admin" &&

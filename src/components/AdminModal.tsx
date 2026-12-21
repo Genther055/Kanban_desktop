@@ -19,7 +19,9 @@ import {
   DEPARTMENT_MAP,
   DEPARTMENTS,
   DepartmentId,
+  parseExtraDepartments,
   SafeUser,
+  userHasDepartment,
   UserRole,
 } from "@/lib/types";
 
@@ -51,7 +53,7 @@ export function AdminModal({
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState(randomPin3());
   const [department, setDepartment] = useState<DepartmentId>("production");
-  const [secondaryDept, setSecondaryDept] = useState<string>("");
+  const [extraDepts, setExtraDepts] = useState<DepartmentId[]>([]);
   const [role, setRole] = useState<UserRole>("employee");
   const [telegramChatId, setTelegramChatId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -69,8 +71,7 @@ export function AdminModal({
     return users.filter((u) => {
       if (
         deptFilter !== "all" &&
-        u.department !== deptFilter &&
-        u.secondary_department !== deptFilter
+        !userHasDepartment(u, deptFilter as DepartmentId)
       ) {
         return false;
       }
@@ -90,7 +91,7 @@ export function AdminModal({
     setFullName(u.full_name);
     setPassword(u.pin_code || "");
     setDepartment(u.department);
-    setSecondaryDept(u.secondary_department || "");
+    setExtraDepts(parseExtraDepartments(u.secondary_department, u.department));
     setRole(u.role);
     setTelegramChatId(u.telegram_chat_id || "");
     setMessage(null);
@@ -102,9 +103,30 @@ export function AdminModal({
     setFullName("");
     setPassword(randomPin3());
     setDepartment("production");
-    setSecondaryDept("");
+    setExtraDepts([]);
     setRole("employee");
     setTelegramChatId("");
+  }
+
+  function toggleExtraDept(deptId: DepartmentId) {
+    if (deptId === department) return;
+    setExtraDepts((prev) =>
+      prev.includes(deptId)
+        ? prev.filter((d) => d !== deptId)
+        : [...prev, deptId]
+    );
+  }
+
+  function selectAllExceptAccounting() {
+    const list = DEPARTMENTS.map((d) => d.id).filter(
+      (id) => id !== department && id !== "accounting"
+    );
+    setExtraDepts(list);
+  }
+
+  function selectAllOtherDepts() {
+    const list = DEPARTMENTS.map((d) => d.id).filter((id) => id !== department);
+    setExtraDepts(list);
   }
 
   async function handleCopyPinList() {
@@ -140,7 +162,8 @@ export function AdminModal({
           body: JSON.stringify({
             full_name: fullName,
             department,
-            secondary_department: secondaryDept || null,
+            secondary_department:
+              extraDepts.filter((d) => d !== department).join(",") || null,
             role,
             telegram_chat_id: telegramChatId,
             ...(password.trim() ? { password: password.trim() } : {}),
@@ -163,7 +186,8 @@ export function AdminModal({
             full_name: fullName,
             password,
             department,
-            secondary_department: secondaryDept || null,
+            secondary_department:
+              extraDepts.filter((d) => d !== department).join(",") || null,
             role,
             telegram_chat_id: telegramChatId || null,
           }),
@@ -515,9 +539,14 @@ export function AdminModal({
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                 {filteredUsers.map((u) => {
                   const dept = DEPARTMENT_MAP[u.department];
-                  const secDept = u.secondary_department
-                    ? DEPARTMENT_MAP[u.secondary_department]
-                    : null;
+                  const userExtraIds = parseExtraDepartments(
+                    u.secondary_department,
+                    u.department
+                  );
+                  const isAllExceptAcc =
+                    u.department !== "accounting" &&
+                    !userExtraIds.includes("accounting") &&
+                    userExtraIds.length === DEPARTMENTS.length - 2;
                   return (
                     <div
                       key={u.id}
@@ -549,12 +578,23 @@ export function AdminModal({
                               {dept.name}
                             </span>
                           )}
-                          {secDept && (
-                            <span
-                              className={`text-[11px] font-medium px-2 py-0.5 rounded-full opacity-80 ${secDept.badgeBg} ${secDept.badgeText}`}
-                            >
-                              + {secDept.shortName}
+                          {isAllExceptAcc ? (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                              + Усі окрім Бухгалтерії
                             </span>
+                          ) : (
+                            userExtraIds.map((id) => {
+                              const sd = DEPARTMENT_MAP[id];
+                              if (!sd) return null;
+                              return (
+                                <span
+                                  key={id}
+                                  className={`text-[11px] font-medium px-2 py-0.5 rounded-full opacity-85 ${sd.badgeBg} ${sd.badgeText}`}
+                                >
+                                  + {sd.shortName}
+                                </span>
+                              );
+                            })
                           )}
                         </div>
                       </div>
@@ -644,16 +684,20 @@ export function AdminModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Основний відділ *
                   </label>
                   <select
                     value={department}
-                    onChange={(e) =>
-                      setDepartment(e.target.value as DepartmentId)
-                    }
+                    onChange={(e) => {
+                      const nextPrimary = e.target.value as DepartmentId;
+                      setDepartment(nextPrimary);
+                      setExtraDepts((prev) =>
+                        prev.filter((d) => d !== nextPrimary)
+                      );
+                    }}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                   >
                     {DEPARTMENTS.map((d) => (
@@ -664,22 +708,62 @@ export function AdminModal({
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Додатковий відділ (опціонально)
-                  </label>
-                  <select
-                    value={secondaryDept}
-                    onChange={(e) => setSecondaryDept(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
-                  >
-                    <option value="">— Немає —</option>
-                    {DEPARTMENTS.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="text-sm font-medium text-slate-700">
+                      Додаткові відділи (можна обрати кілька)
+                    </label>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={selectAllExceptAccounting}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold transition"
+                      >
+                        Усі окрім Бухгалтерії
+                      </button>
+                      <button
+                        type="button"
+                        onClick={selectAllOtherDepts}
+                        className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-medium transition"
+                      >
+                        Усі
+                      </button>
+                      {extraDepts.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setExtraDepts([])}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-rose-50 text-rose-600 text-xs font-medium transition"
+                        >
+                          Очистити
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {DEPARTMENTS.filter((d) => d.id !== department).map((d) => {
+                      const active = extraDepts.includes(d.id);
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => toggleExtraDept(d.id)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
+                            active
+                              ? "bg-zinc-900 text-white border-zinc-900 shadow-xs"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: d.color }}
+                          />
+                          <span>{d.name}</span>
+                          {active && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

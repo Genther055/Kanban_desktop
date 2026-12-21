@@ -16,9 +16,11 @@ import {
   DEPARTMENTS,
   DEPARTMENT_MAP,
   DepartmentId,
+  parseExtraDepartments,
   SafeUser,
   TaskPriority,
   TaskStatus,
+  userHasDepartment,
 } from "@/lib/types";
 import { formatPresenceLabel } from "@/lib/time";
 
@@ -30,6 +32,7 @@ interface WorkloadTaskSummary {
   created_at: string;
   started_at: string | null;
   completed_at: string | null;
+  paused_total_ms?: number;
 }
 
 interface AnalyticsModalProps {
@@ -131,10 +134,13 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
     const durations: number[] = [];
     for (const t of filteredTasks) {
       if (t.status === "done" && t.started_at && t.completed_at) {
-        const diff =
-          (new Date(t.completed_at).getTime() -
-            new Date(t.started_at).getTime()) /
-          60_000;
+        const netMs = Math.max(
+          0,
+          new Date(t.completed_at).getTime() -
+            new Date(t.started_at).getTime() -
+            (t.paused_total_ms || 0)
+        );
+        const diff = netMs / 60_000;
         if (diff >= 0 && diff < 24 * 60 * 14) durations.push(diff);
       }
     }
@@ -167,9 +173,14 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
         const urgent = deptTasks.filter(
           (t) => t.priority === "urgent" && t.status !== "done"
         ).length;
-        const staffCount = activeEmployees.filter(
-          (u) => u.department === dept.id || u.secondary_department === dept.id
-        ).length;
+        const staffCount = activeEmployees.filter((u) => {
+          if (u.department === dept.id) return true;
+          const extras = parseExtraDepartments(
+            u.secondary_department,
+            u.department
+          );
+          return extras.length <= 2 && userHasDepartment(u, dept.id);
+        }).length;
 
         return {
           dept,
@@ -202,10 +213,13 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
         const durations: number[] = [];
         for (const t of empTasks) {
           if (t.status === "done" && t.started_at && t.completed_at) {
-            const diff =
-              (new Date(t.completed_at).getTime() -
-                new Date(t.started_at).getTime()) /
-              60_000;
+            const netMs = Math.max(
+              0,
+              new Date(t.completed_at).getTime() -
+                new Date(t.started_at).getTime() -
+                (t.paused_total_ms || 0)
+            );
+            const diff = netMs / 60_000;
             if (diff >= 0 && diff < 24 * 60 * 14) durations.push(diff);
           }
         }
@@ -230,11 +244,15 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
 
   const visibleEmployees = useMemo(() => {
     if (deptFilter === "all") return employeeStats;
-    return employeeStats.filter(
-      (e) =>
-        e.emp.department === (deptFilter as DepartmentId) ||
-        e.emp.secondary_department === (deptFilter as DepartmentId)
-    );
+    const target = deptFilter as DepartmentId;
+    return employeeStats.filter((e) => {
+      if (e.emp.department === target) return true;
+      const extras = parseExtraDepartments(
+        e.emp.secondary_department,
+        e.emp.department
+      );
+      return extras.length <= 2 && userHasDepartment(e.emp, target);
+    });
   }, [employeeStats, deptFilter]);
 
   return (

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword, toSafeUser } from "@/lib/auth";
 import { db, UpdateUserInput } from "@/lib/db";
-import { isValidDepartment } from "@/lib/types";
+import { isValidDepartment, serializeExtraDepartments } from "@/lib/types";
 
 export async function PATCH(
   request: Request,
@@ -29,10 +29,13 @@ export async function PATCH(
     if (body.secondary_department === "" || body.secondary_department === null) {
       updates.secondary_department = null;
     } else if (
-      typeof body.secondary_department === "string" &&
-      isValidDepartment(body.secondary_department)
+      typeof body.secondary_department === "string" ||
+      Array.isArray(body.secondary_department)
     ) {
-      updates.secondary_department = body.secondary_department;
+      updates.secondary_department = serializeExtraDepartments(
+        body.secondary_department,
+        updates.department
+      );
     }
     if (body.role === "admin" || body.role === "employee") {
       updates.role = body.role;

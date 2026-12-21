@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword, toSafeUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { isValidDepartment } from "@/lib/types";
+import { isValidDepartment, serializeExtraDepartments } from "@/lib/types";
 
 function makeSlugUsername(fullName: string): string {
   const map: Record<string, string> = {
@@ -83,11 +83,10 @@ export async function POST(request: Request) {
             pin_code: password,
             full_name: fullName,
             department,
-            secondary_department: isValidDepartment(
-              String(item?.secondary_department ?? "")
-            )
-              ? item.secondary_department
-              : null,
+            secondary_department: serializeExtraDepartments(
+              item?.secondary_department,
+              department
+            ),
             role,
             telegram_chat_id: item?.telegram_chat_id || null,
           });
@@ -109,11 +108,9 @@ export async function POST(request: Request) {
       String(body?.username ?? "").trim() || makeSlugUsername(fullName);
     const password = String(body?.password ?? "").trim();
     const department = String(body?.department ?? "").trim();
-    const secondaryDepartment =
-      typeof body?.secondary_department === "string" &&
-      isValidDepartment(body.secondary_department)
-        ? body.secondary_department
-        : null;
+    const secondaryDepartment = isValidDepartment(department)
+      ? serializeExtraDepartments(body?.secondary_department, department)
+      : serializeExtraDepartments(body?.secondary_department);
     const role = body?.role === "admin" ? "admin" : "employee";
     const telegramChatId =
       typeof body?.telegram_chat_id === "string"

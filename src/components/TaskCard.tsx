@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   Clock,
   Play,
+  Pause,
   Check,
   CheckCheck,
   RotateCcw,
@@ -13,37 +14,95 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { DEPARTMENT_MAP, TaskStatus, TaskWithUsers } from "@/lib/types";
-import { formatDuration, formatTimeShort } from "@/lib/time";
+import {
+  formatDuration,
+  formatMsDuration,
+  formatTimeShort,
+  getNetWorkMs,
+} from "@/lib/time";
 
 interface TaskCardProps {
   task: TaskWithUsers;
   currentUserId: string;
   onMove: (taskId: string, newStatus: TaskStatus) => void;
+  onPauseAction?: (
+    taskId: string,
+    action: "pause" | "resume" | "adjust_resume",
+    resumedAtIso?: string
+  ) => void;
   onOpen: (task: TaskWithUsers) => void;
   onDragStart?: (e: React.DragEvent, taskId: string) => void;
+}
+
+function toLocalDateTimeInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function TaskCard({
   task,
   currentUserId,
   onMove,
+  onPauseAction,
   onOpen,
   onDragStart,
 }: TaskCardProps) {
   const isMine = task.assigned_to === currentUserId;
   const isAssignedByOther = task.created_by !== task.assigned_to;
   const creatorDept = DEPARTMENT_MAP[task.creator_department];
+  const isPaused = task.status === "in_progress" && Boolean(task.paused_at);
+  const pausedTotalMs = task.paused_total_ms || 0;
+  const netWorkLabel = formatMsDuration(getNetWorkMs(task));
+
+  const [resumePickerMode, setResumePickerMode] = useState<
+    null | "resume" | "adjust_resume"
+  >(null);
+  const [customResumeInput, setCustomResumeInput] = useState("");
+
+  function openResumePicker(mode: "resume" | "adjust_resume") {
+    const baseIso =
+      mode === "adjust_resume" && task.last_resumed_at
+        ? task.last_resumed_at
+        : new Date().toISOString();
+    setCustomResumeInput(toLocalDateTimeInput(new Date(baseIso)));
+    setResumePickerMode((prev) => (prev === mode ? null : mode));
+  }
+
+  function applyQuickMinutesAgo(minsAgo: number) {
+    const minMs = task.paused_at
+      ? new Date(task.paused_at).getTime()
+      : task.last_paused_at
+        ? new Date(task.last_paused_at).getTime()
+        : Date.now() - minsAgo * 60_000;
+    const targetMs = Math.max(minMs, Date.now() - minsAgo * 60_000);
+    setCustomResumeInput(toLocalDateTimeInput(new Date(targetMs)));
+  }
+
+  function confirmCustomResume() {
+    if (!resumePickerMode || !customResumeInput) return;
+    const parsed = new Date(customResumeInput);
+    if (Number.isNaN(parsed.getTime())) return;
+    onPauseAction?.(task.id, resumePickerMode, parsed.toISOString());
+    setResumePickerMode(null);
+  }
+
+  const pauseSuffix =
+    pausedTotalMs >= 60_000 ? ` · пауза ${formatMsDuration(pausedTotalMs)}` : "";
 
   const activityLabel =
     task.status === "in_progress"
-      ? `Активність: ${formatDuration(task.started_at || task.created_at)}`
+      ? isPaused
+        ? `На паузі · в роботі ${netWorkLabel}`
+        : `Активність: ${netWorkLabel}${pauseSuffix}`
       : task.status === "done"
-        ? `Час виконання: ${formatDuration(task.started_at || task.created_at, task.completed_at)}`
+        ? `Час виконання: ${netWorkLabel}${pauseSuffix}`
         : `Створено ${formatDuration(task.created_at)} тому`;
 
   const activityTone =
     task.status === "in_progress"
-      ? "bg-sky-500/10 text-sky-800"
+      ? isPaused
+        ? "bg-amber-500/15 text-amber-900"
+        : "bg-sky-500/10 text-sky-800"
       : task.status === "done"
         ? "bg-emerald-500/10 text-emerald-800"
         : "bg-zinc-900/5 text-zinc-600";
@@ -93,6 +152,12 @@ export function TaskCard({
             <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-lg bg-rose-600 text-white shadow-2xs">
               <Flame className="w-3.5 h-3.5 fill-current" />
               ТЕРМІНОВО
+            </span>
+          )}
+          {isPaused && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-lg bg-amber-400 text-amber-950">
+              <Pause className="w-3 h-3 fill-current" />
+              Пауза з {formatTimeShort(task.paused_at || null)}
             </span>
           )}
           <span className="text-xs font-medium text-zinc-700 truncate max-w-[180px]">
@@ -186,7 +251,7 @@ export function TaskCard({
           </button>
         )}
 
-        {task.status === "in_progress" && (
+        {task.status === "in_progress" && !isPaused && (
           <>
             <button
               type="button"
@@ -196,6 +261,17 @@ export function TaskCard({
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
+            {onPauseAction && (
+              <button
+                type="button"
+                onClick={() => onPauseAction(task.id, "pause")}
+                title="Поставити виконання на паузу"
+                className="inline-flex items-center justify-center gap-1 py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-semibold transition"
+              >
+                <Pause className="w-3.5 h-3.5 fill-current" />
+                Пауза
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onMove(task.id, "done")}
@@ -203,6 +279,36 @@ export function TaskCard({
             >
               <Check className="w-4 h-4" />
               Готово
+            </button>
+          </>
+        )}
+
+        {task.status === "in_progress" && isPaused && (
+          <>
+            <button
+              type="button"
+              onClick={() => onPauseAction?.(task.id, "resume")}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white text-xs font-semibold transition shadow-sm"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              Продовжити
+            </button>
+            <button
+              type="button"
+              onClick={() => openResumePicker("resume")}
+              title="Вказати час, коли фактично продовжили роботу"
+              className="inline-flex items-center justify-center gap-1 py-2.5 px-2.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-300 text-zinc-800 text-xs font-medium transition"
+            >
+              <Clock className="w-3.5 h-3.5 text-sky-600" />
+              Час
+            </button>
+            <button
+              type="button"
+              onClick={() => onMove(task.id, "done")}
+              title="Завершити задачу"
+              className="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition"
+            >
+              <Check className="w-4 h-4" />
             </button>
           </>
         )}
@@ -219,17 +325,85 @@ export function TaskCard({
         )}
       </div>
 
+      {/* Inline picker when user forgot to press Resume on time */}
+      {resumePickerMode && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="mt-2.5 p-2.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2"
+        >
+          <div className="text-[11px] font-semibold text-sky-950">
+            Коли фактично продовжили роботу над задачею?
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {[
+              [15, "15 хв тому"],
+              [30, "30 хв тому"],
+              [60, "1 год тому"],
+            ].map(([mins, label]) => (
+              <button
+                key={String(mins)}
+                type="button"
+                onClick={() => applyQuickMinutesAgo(Number(mins))}
+                className="px-2 py-1 rounded-lg bg-white border border-sky-200 hover:bg-sky-100 text-[11px] font-medium text-sky-900"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <input
+            type="datetime-local"
+            value={customResumeInput}
+            onChange={(e) => setCustomResumeInput(e.target.value)}
+            className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-sky-300 text-xs text-zinc-900"
+          />
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setResumePickerMode(null)}
+              className="px-2.5 py-1 rounded-lg bg-white border border-zinc-300 text-[11px] font-medium text-zinc-700"
+            >
+              Скасувати
+            </button>
+            <button
+              type="button"
+              onClick={confirmCustomResume}
+              className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold"
+            >
+              Підтвердити
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Bottom time & activity strip */}
       <div className="mt-3 pt-2.5 border-t border-zinc-900/5 space-y-1.5">
         {task.status === "in_progress" && task.started_at && (
-          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-zinc-500">
-            <ArrowRightLeft className="w-3 h-3 text-zinc-400 shrink-0" />
-            <span>
-              Взято в роботу:{" "}
-              <strong className="font-medium text-zinc-700">
-                {formatTimeShort(task.started_at)}
-              </strong>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+            <span className="inline-flex items-center gap-1.5">
+              <ArrowRightLeft className="w-3 h-3 text-zinc-400 shrink-0" />
+              <span>
+                Взято в роботу:{" "}
+                <strong className="font-medium text-zinc-700">
+                  {formatTimeShort(task.started_at)}
+                </strong>
+              </span>
             </span>
+
+            {!isPaused &&
+              task.last_paused_at &&
+              task.last_resumed_at &&
+              onPauseAction && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openResumePicker("adjust_resume");
+                  }}
+                  className="text-[11px] font-medium text-sky-700 hover:text-sky-900 underline underline-offset-2"
+                >
+                  Змінити час продовження
+                </button>
+              )}
           </div>
         )}
 
@@ -269,7 +443,9 @@ export function TaskCard({
           </span>
           <span className="text-[10px] opacity-70">
             {task.status === "in_progress"
-              ? "у роботі"
+              ? isPaused
+                ? "на паузі"
+                : "у роботі"
               : task.status === "done"
                 ? "завершено"
                 : "в черзі"}

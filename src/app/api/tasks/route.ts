@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { CreateTaskInput, db } from "@/lib/db";
 import { notifyTaskAssigned } from "@/lib/notifications";
-import { isValidDepartment } from "@/lib/types";
+import {
+  getUserDepartments,
+  isValidDepartment,
+  userHasDepartment,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +40,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const allowedDepts = new Set<string>([current.department]);
-    if (current.secondary_department) {
-      allowedDepts.add(current.secondary_department);
-    }
+    const allowedDepts = new Set<string>(getUserDepartments(current));
 
     const tasks = allTasks.filter(
       (t) => allowedDepts.has(t.department) || t.created_by === current.id
@@ -131,7 +132,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ tasks: created }, { status: 201 });
     }
 
-    // Створення однієї задачі
+    // Створення задачі для одного або декількох працівників одночасно
     const title = String(body?.title ?? "").trim();
     if (!title) {
       return NextResponse.json(
@@ -140,10 +141,99 @@ export async function POST(request: Request) {
       );
     }
 
+    const dueAt =
+      typeof body?.due_at === "string" && body.due_at.trim()
+        ? new Date(body.due_at).toISOString()
+        : null;
+
+    const rawAssigneeIds: string[] = Array.isArray(body?.assigned_to_ids)
+      ? Array.from(
+          new Set(
+            body.assigned_to_ids
+              .map((v: unknown) => String(v ?? "").trim())
+              .filter(Boolean)
+          )
+        )
+      : [];
+
+    if (rawAssigneeIds.length > 1) {
+      const allUsers = await db.listUsers();
+      const userMap = new Map(allUsers.map((u) => [u.id, u]));
+      const explicitDept =
+        typeof body?.department === "string" &&
+        isValidDepartment(body.department)
+          ? body.department
+          : null;
+
+      const allShareExplicitDept =
+        explicitDept !== null &&
+        rawAssigneeIds.every((uid) => {
+          const u = userMap.get(uid);
+          return u ? userHasDepartment(u, explicitDept) : false;
+        });
+
+      const multiInputs: CreateTaskInput[] = rawAssigneeIds.map((uid) => {
+        const targetUser = userMap.get(uid);
+        const taskDept =
+          allShareExplicitDept && explicitDept
+            ? explicitDept
+            : targetUser?.department ?? explicitDept ?? current.department;
+
+        return {
+          title,
+          description: String(body?.description ?? "").trim(),
+          department: taskDept,
+          priority: body?.priority === "urgent" ? "urgent" : "normal",
+          created_by: current.id,
+          assigned_to: uid,
+          source_task_id: body?.source_task_id || null,
+          due_at: dueAt,
+        };
+      });
+
+      const createdList = await db.createTasks(multiInputs);
+
+      await Promise.all(
+        createdList.map(async (task) => {
+          await db.createActivityLog({
+            action: "created",
+            task_id: task.id,
+            task_title: task.title,
+            department: task.department,
+            actor_id: current.id,
+            actor_name: current.full_name,
+            details: `Виконавець: ${task.assignee_name}${task.priority === "urgent" ? " · Терміново" : ""}`,
+          });
+          if (task.assigned_to !== current.id) {
+            await notifyTaskAssigned({
+              recipientUserId: task.assigned_to,
+              senderName: current.full_name,
+              senderDepartment: current.department,
+              taskId: task.id,
+              taskTitle: task.title,
+              taskDepartment: task.department,
+              isUrgent: task.priority === "urgent",
+            });
+          }
+        })
+      );
+
+      return NextResponse.json(
+        {
+          tasks: createdList,
+          task: createdList[0],
+          count: createdList.length,
+        },
+        { status: 201 }
+      );
+    }
+
     const assignedTo =
-      typeof body?.assigned_to === "string" && body.assigned_to
-        ? body.assigned_to
-        : current.id;
+      rawAssigneeIds.length === 1
+        ? rawAssigneeIds[0]
+        : typeof body?.assigned_to === "string" && body.assigned_to
+          ? body.assigned_to
+          : current.id;
 
     let department = current.department;
     if (typeof body?.department === "string" && isValidDepartment(body.department)) {
@@ -152,11 +242,6 @@ export async function POST(request: Request) {
       const assignee = await db.getUserById(assignedTo);
       if (assignee) department = assignee.department;
     }
-
-    const dueAt =
-      typeof body?.due_at === "string" && body.due_at.trim()
-        ? new Date(body.due_at).toISOString()
-        : null;
 
     const [created] = await db.createTasks([
       {

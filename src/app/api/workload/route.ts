@@ -13,6 +13,7 @@ export interface WorkloadTaskSummary {
   created_at: string;
   started_at: string | null;
   completed_at: string | null;
+  paused_total_ms?: number;
 }
 
 export async function GET() {
@@ -59,6 +60,7 @@ export async function GET() {
         created_at: t.created_at,
         started_at: t.started_at,
         completed_at: t.completed_at,
+        paused_total_ms: t.paused_total_ms || 0,
       }));
 
     return NextResponse.json(

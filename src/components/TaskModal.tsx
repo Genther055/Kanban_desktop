@@ -13,16 +13,27 @@ import {
   CalendarClock,
   Pencil,
   UserCheck,
+  Check,
+  Search,
+  Users,
+  Pause,
+  Play,
 } from "lucide-react";
 import {
+  DEPARTMENT_MAP,
   DEPARTMENTS,
   DepartmentId,
   SafeUser,
   TaskPriority,
   TaskStatus,
   TaskWithUsers,
+  userHasDepartment,
 } from "@/lib/types";
-import { formatDuration, formatFullDateTime } from "@/lib/time";
+import {
+  formatFullDateTime,
+  formatMsDuration,
+  getNetWorkMs,
+} from "@/lib/time";
 import {
   AiTranscribeSingleResult,
   useAiAudioRecorder,
@@ -90,6 +101,15 @@ export function TaskModal({
         ? ""
         : currentUser.id
   );
+  const [selectedAssignees, setSelectedAssignees] = useState<string[]>(
+    mode === "edit" && task
+      ? [task.assigned_to]
+      : mode === "handoff"
+        ? []
+        : [currentUser.id]
+  );
+  const [assigneeSearch, setAssigneeSearch] = useState("");
+  const [assigneeDeptFilter, setAssigneeDeptFilter] = useState<string>("all");
   const [department, setDepartment] = useState<DepartmentId>(
     mode === "edit" && task ? task.department : initialDepartment
   );
@@ -108,6 +128,8 @@ export function TaskModal({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingResumeTime, setEditingResumeTime] = useState(false);
+  const [resumeTimeInput, setResumeTimeInput] = useState("");
 
   const voiceTargetRef = useRef(voiceTarget);
   useEffect(() => {
@@ -134,6 +156,7 @@ export function TaskModal({
       if (res.priority === "urgent") setPriority("urgent");
       if (res.assigneeId) {
         setAssignedTo(res.assigneeId);
+        setSelectedAssignees([res.assigneeId]);
         const found = users.find((u) => u.id === res.assigneeId);
         if (found) setDepartment(found.department);
       }
@@ -181,15 +204,90 @@ export function TaskModal({
     voice.start();
   }
 
+  const activeUsers = useMemo(
+    () => users.filter((u) => u.is_active),
+    [users]
+  );
+
   const usersByDept = useMemo(() => {
     return DEPARTMENTS.map((dept) => ({
       dept,
-      members: users.filter((u) => u.is_active && u.department === dept.id),
+      members: activeUsers.filter((u) => u.department === dept.id),
     })).filter((g) => g.members.length > 0);
-  }, [users]);
+  }, [activeUsers]);
+
+  const filteredPickerUsers = useMemo(() => {
+    const q = assigneeSearch.trim().toLowerCase();
+    return activeUsers.filter((u) => {
+      if (assigneeDeptFilter !== "all" && u.department !== assigneeDeptFilter) {
+        return false;
+      }
+      if (q && !u.full_name.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [activeUsers, assigneeDeptFilter, assigneeSearch]);
+
+  const multiDeptSelected = useMemo(() => {
+    if (selectedAssignees.length <= 1) return false;
+    const depts = new Set<DepartmentId>();
+    for (const uid of selectedAssignees) {
+      const u = activeUsers.find((item) => item.id === uid);
+      if (u) depts.add(u.department);
+    }
+    return depts.size > 1;
+  }, [selectedAssignees, activeUsers]);
+
+  function toggleAssignee(uid: string) {
+    setSelectedAssignees((prev) => {
+      const next = prev.includes(uid)
+        ? prev.filter((id) => id !== uid)
+        : [...prev, uid];
+      if (next.length === 1) {
+        setAssignedTo(next[0]);
+        const chosen = activeUsers.find((u) => u.id === next[0]);
+        if (chosen) setDepartment(chosen.department);
+      } else if (next.length > 0) {
+        setAssignedTo(next[0]);
+      } else {
+        setAssignedTo("");
+      }
+      return next;
+    });
+  }
+
+  function selectOnlyAssignee(uid: string) {
+    setSelectedAssignees([uid]);
+    setAssignedTo(uid);
+    const chosen = activeUsers.find((u) => u.id === uid);
+    if (chosen) setDepartment(chosen.department);
+  }
+
+  function selectWholeDepartment(deptId: DepartmentId) {
+    const deptMemberIds = activeUsers
+      .filter((u) => u.department === deptId && u.username !== "admin")
+      .map((u) => u.id);
+    if (deptMemberIds.length === 0) return;
+    setSelectedAssignees((prev) => {
+      const allAlreadyIn = deptMemberIds.every((id) => prev.includes(id));
+      const next = allAlreadyIn
+        ? prev.filter((id) => !deptMemberIds.includes(id))
+        : Array.from(new Set([...prev, ...deptMemberIds]));
+      if (next.length === 1) {
+        const chosen = activeUsers.find((u) => u.id === next[0]);
+        if (chosen) setDepartment(chosen.department);
+      } else if (next.length > 1) {
+        setDepartment(deptId);
+      }
+      setAssignedTo(next[0] || "");
+      return next;
+    });
+  }
 
   function handleAssigneeChange(newUserId: string) {
     setAssignedTo(newUserId);
+    setSelectedAssignees(newUserId ? [newUserId] : []);
     const chosen = users.find((u) => u.id === newUserId);
     if (chosen) {
       setDepartment(chosen.department);
@@ -215,8 +313,15 @@ export function TaskModal({
       setError("Введіть або продиктуйте назву задачі");
       return;
     }
-    if (!assignedTo) {
-      setError("Оберіть працівника, кому призначити задачу");
+    const targetIds =
+      mode === "edit"
+        ? assignedTo
+          ? [assignedTo]
+          : []
+        : selectedAssignees;
+
+    if (targetIds.length === 0) {
+      setError("Оберіть хоча б одного працівника, кому призначити задачу");
       return;
     }
 
@@ -234,7 +339,8 @@ export function TaskModal({
           title: finalTitle,
           description: finalDesc,
           department,
-          assigned_to: assignedTo,
+          assigned_to: targetIds[0],
+          ...(mode !== "edit" ? { assigned_to_ids: targetIds } : {}),
           priority,
           due_at: dueAtInput ? new Date(dueAtInput).toISOString() : null,
           ...(mode === "edit" ? { status } : {}),
@@ -252,6 +358,37 @@ export function TaskModal({
       }
     } catch {
       setError("Помилка з'єднання з сервером");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleModalPauseAction(
+    action: "pause" | "resume" | "adjust_resume",
+    customIso?: string
+  ) {
+    if (!task) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pause_action: action,
+          ...(customIso ? { resumed_at: customIso } : {}),
+        }),
+      });
+      if (res.ok) {
+        setEditingResumeTime(false);
+        onSaved();
+        onClose();
+      } else {
+        const d = await res.json();
+        setError(d.error || "Не вдалося оновити паузу");
+      }
+    } catch {
+      setError("Помилка з'єднання");
     } finally {
       setSaving(false);
     }
@@ -285,12 +422,17 @@ export function TaskModal({
     mode === "edit" &&
     Boolean(task) &&
     (currentUser.role === "admin" ||
-      task!.department === currentUser.department ||
-      task!.department === currentUser.secondary_department ||
+      userHasDepartment(currentUser, task!.department) ||
       task!.created_by === currentUser.id ||
       task!.assigned_to === currentUser.id);
 
-  const willNotifyOther = assignedTo && assignedTo !== currentUser.id;
+  const otherRecipientsCount =
+    mode === "edit"
+      ? assignedTo && assignedTo !== currentUser.id
+        ? 1
+        : 0
+      : selectedAssignees.filter((id) => id !== currentUser.id).length;
+  const willNotifyOther = otherRecipientsCount > 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-zinc-950/30 backdrop-blur-md p-0 sm:p-4">
@@ -410,10 +552,6 @@ export function TaskModal({
                     <span className="text-sky-700 font-medium">
                       ✓✓ {formatFullDateTime(task.seen_at)}
                     </span>
-                  ) : task.status !== "todo" ? (
-                    <span className="text-sky-700 font-medium">
-                      ✓✓ Взято в роботу
-                    </span>
                   ) : (
                     <span className="text-slate-400">✓ Ще не переглянуто</span>
                   )}
@@ -425,19 +563,141 @@ export function TaskModal({
                   {formatFullDateTime(task.started_at)}
                 </div>
               )}
+              {task.paused_at && (
+                <div className="text-amber-800 font-semibold">
+                  ⏸ Зараз на паузі з {formatFullDateTime(task.paused_at)}
+                </div>
+              )}
+              {(task.paused_total_ms || 0) >= 60_000 && (
+                <div>
+                  <span className="text-slate-400">Сумарний час пауз:</span>{" "}
+                  <span className="font-medium text-amber-800">
+                    {formatMsDuration(task.paused_total_ms || 0)}
+                  </span>
+                </div>
+              )}
+              {task.last_paused_at && task.last_resumed_at && !task.paused_at && (
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span>
+                    <span className="text-slate-400">Продовжено після паузи:</span>{" "}
+                    <span className="font-medium text-slate-800">
+                      {formatFullDateTime(task.last_resumed_at)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResumeTimeInput(
+                        toLocalDateTimeInput(task.last_resumed_at)
+                      );
+                      setEditingResumeTime((v) => !v);
+                    }}
+                    className="text-xs font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2"
+                  >
+                    Змінити час продовження
+                  </button>
+                </div>
+              )}
               {task.completed_at && (
                 <div>
                   <span className="text-slate-400">Завершено:</span>{" "}
                   {formatFullDateTime(task.completed_at)}{" "}
                   {task.started_at && (
                     <span className="text-emerald-700 font-medium">
-                      (у роботі:{" "}
-                      {formatDuration(task.started_at, task.completed_at)})
+                      (чистий час роботи: {formatMsDuration(getNetWorkMs(task))})
                     </span>
                   )}
                 </div>
               )}
             </div>
+
+            {/* Pause / Resume / Adjust Resume Time controls in Read-Only Details */}
+            {task.status === "in_progress" && (
+              <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2.5">
+                {!task.paused_at ? (
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs text-slate-600">
+                      Потрібно тимчасово перерватися?
+                    </span>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleModalPauseAction("pause")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-semibold transition"
+                    >
+                      <Pause className="w-3.5 h-3.5 fill-current" />
+                      Поставити на паузу
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold text-amber-900">
+                      Задача на паузі з {formatFullDateTime(task.paused_at)}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => handleModalPauseAction("resume")}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        Продовжити зараз
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResumeTimeInput(
+                            toLocalDateTimeInput(new Date().toISOString())
+                          );
+                          setEditingResumeTime((v) => !v);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-sky-600" />
+                        Забули натиснути? Вказати час
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {editingResumeTime && (
+              <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+                <div className="text-xs font-semibold text-sky-950">
+                  Оберіть час, коли ви фактично продовжили виконання задачі:
+                </div>
+                <input
+                  type="datetime-local"
+                  value={resumeTimeInput}
+                  onChange={(e) => setResumeTimeInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-sky-300 text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingResumeTime(false)}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium"
+                  >
+                    Скасувати
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving || !resumeTimeInput}
+                    onClick={() =>
+                      handleModalPauseAction(
+                        task.paused_at ? "resume" : "adjust_resume",
+                        new Date(resumeTimeInput).toISOString()
+                      )
+                    }
+                    className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
+                  >
+                    Зберегти час продовження
+                  </button>
+                </div>
+              </div>
+            )}
 
             {error && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
@@ -579,48 +839,251 @@ export function TaskModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Кому призначити *
-              </label>
-              <select
-                value={assignedTo}
-                onChange={(e) => handleAssigneeChange(e.target.value)}
-                required
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">— Оберіть працівника —</option>
-                {usersByDept.map(({ dept, members }) => (
-                  <optgroup key={dept.id} label={dept.name}>
-                    {members.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.full_name}
-                        {u.id === currentUser.id ? " (Ви)" : ""}
+          {mode === "edit" ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Кому призначити *
+                </label>
+                <select
+                  value={assignedTo}
+                  onChange={(e) => handleAssigneeChange(e.target.value)}
+                  required
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">— Оберіть працівника —</option>
+                  {usersByDept.map(({ dept, members }) => (
+                    <optgroup key={dept.id} label={dept.name}>
+                      {members.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.full_name}
+                          {u.id === currentUser.id ? " (Ви)" : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Дошка відділу
+                </label>
+                <select
+                  value={department}
+                  onChange={(e) =>
+                    setDepartment(e.target.value as DepartmentId)
+                  }
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                    <Users className="w-4 h-4 text-blue-600" />
+                    Кому призначити (можна кільком) *
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => selectOnlyAssignee(currentUser.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                        selectedAssignees.length === 1 &&
+                        selectedAssignees[0] === currentUser.id
+                          ? "bg-zinc-900 text-white"
+                          : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      Тільки собі
+                    </button>
+                    {selectedAssignees.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedAssignees([]);
+                          setAssignedTo("");
+                        }}
+                        className="px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs text-slate-600 hover:text-rose-600"
+                      >
+                        Очистити ({selectedAssignees.length})
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Selected chips */}
+                {selectedAssignees.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedAssignees.map((uid) => {
+                      const u = activeUsers.find((item) => item.id === uid);
+                      if (!u) return null;
+                      return (
+                        <button
+                          key={uid}
+                          type="button"
+                          onClick={() => toggleAssignee(uid)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition"
+                        >
+                          <span>
+                            {u.full_name}
+                            {u.id === currentUser.id ? " (Ви)" : ""}
+                          </span>
+                          <X className="w-3 h-3" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Quick search & department filter chips */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={assigneeSearch}
+                    onChange={(e) => setAssigneeSearch(e.target.value)}
+                    placeholder="Пошук працівника за прізвищем або ім'ям..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAssigneeDeptFilter("all")}
+                    className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
+                      assigneeDeptFilter === "all"
+                        ? "bg-zinc-900 text-white"
+                        : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    Усі відділи
+                  </button>
+                  {DEPARTMENTS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setAssigneeDeptFilter(d.id)}
+                      className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
+                        assigneeDeptFilter === d.id
+                          ? "bg-zinc-900 text-white"
+                          : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{ backgroundColor: d.color }}
+                      />
+                      {d.shortName}
+                    </button>
+                  ))}
+                </div>
+
+                {assigneeDeptFilter !== "all" && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selectWholeDepartment(assigneeDeptFilter as DepartmentId)
+                      }
+                      className="px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[11px] font-semibold transition"
+                    >
+                      + Обрати весь відділ «
+                      {DEPARTMENT_MAP[assigneeDeptFilter as DepartmentId]?.name}»
+                    </button>
+                  </div>
+                )}
+
+                {/* Employee tap list */}
+                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 rounded-xl bg-white border border-slate-200">
+                  {filteredPickerUsers.length === 0 ? (
+                    <div className="p-3 text-center text-xs text-slate-400">
+                      Нікого не знайдено
+                    </div>
+                  ) : (
+                    filteredPickerUsers.map((u) => {
+                      const checked = selectedAssignees.includes(u.id);
+                      const dept = DEPARTMENT_MAP[u.department];
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => toggleAssignee(u.id)}
+                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
+                            checked ? "bg-blue-50" : "hover:bg-slate-50"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
+                                checked
+                                  ? "bg-blue-600 border-blue-600 text-white"
+                                  : "bg-white border-slate-300"
+                              }`}
+                            >
+                              {checked && <Check className="w-3 h-3" />}
+                            </span>
+                            <span
+                              className={`text-xs sm:text-sm truncate ${
+                                checked
+                                  ? "font-semibold text-blue-950"
+                                  : "text-slate-800"
+                              }`}
+                            >
+                              {u.full_name}
+                              {u.id === currentUser.id ? " (Ви)" : ""}
+                            </span>
+                          </div>
+                          {dept && (
+                            <span
+                              className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full ${dept.badgeBg} ${dept.badgeText}`}
+                            >
+                              {dept.shortName}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {!multiDeptSelected ? (
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Дошка відділу
+                  </label>
+                  <select
+                    value={department}
+                    onChange={(e) =>
+                      setDepartment(e.target.value as DepartmentId)
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
                       </option>
                     ))}
-                  </optgroup>
-                ))}
-              </select>
+                  </select>
+                </div>
+              ) : (
+                <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
+                  Обрано працівників із різних відділів — задача автоматично
+                  з&apos;явиться на дошці відділу кожного з них.
+                </div>
+              )}
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Дошка відділу
-              </label>
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value as DepartmentId)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                {DEPARTMENTS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          )}
 
           {/* Optional Deadline */}
           <div className="space-y-2">
@@ -699,8 +1162,9 @@ export function TaskModal({
             <div className="flex items-center gap-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
               <Send className="w-4 h-4 shrink-0 text-blue-600" />
               <span>
-                Обраному працівнику автоматично прийде сповіщення на пристрій про
-                нову задачу.
+                {otherRecipientsCount > 1
+                  ? `Обраним працівникам (${otherRecipientsCount} ос.) автоматично прийде сповіщення на пристрій про нову задачу.`
+                  : "Обраному працівнику автоматично прийде сповіщення на пристрій про нову задачу."}
               </span>
             </div>
           )}
@@ -737,8 +1201,6 @@ export function TaskModal({
                     <span className="text-sky-700 font-medium">
                       ✓✓ {formatFullDateTime(task.seen_at)}
                     </span>
-                  ) : task.status !== "todo" ? (
-                    <span className="text-sky-700 font-medium">✓✓ Взято в роботу</span>
                   ) : (
                     <span className="text-slate-400">✓ Ще не переглянуто</span>
                   )}
@@ -756,8 +1218,7 @@ export function TaskModal({
                   {formatFullDateTime(task.completed_at)}{" "}
                   {task.started_at && (
                     <span className="text-emerald-700 font-medium">
-                      (у роботі:{" "}
-                      {formatDuration(task.started_at, task.completed_at)})
+                      (чистий час роботи: {formatMsDuration(getNetWorkMs(task))})
                     </span>
                   )}
                 </div>
@@ -812,9 +1273,11 @@ export function TaskModal({
                   ? "Збереження..."
                   : mode === "edit"
                     ? "Зберегти"
-                    : mode === "handoff"
-                      ? "Передати задачу"
-                      : "Створити"}
+                    : selectedAssignees.length > 1
+                      ? `Створити (${selectedAssignees.length} ос.)`
+                      : mode === "handoff"
+                        ? "Передати задачу"
+                        : "Створити"}
               </button>
             </div>
           </div>

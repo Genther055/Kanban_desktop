@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { DepartmentId } from "@/lib/types";
+import { getUserDepartments } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,7 @@ export async function GET() {
       });
     }
 
-    const departments: DepartmentId[] = [current.department];
-    if (current.secondary_department) {
-      departments.push(current.secondary_department);
-    }
+    const departments = getUserDepartments(current);
 
     const [result, allTasks] = await Promise.all([
       db.listActivityLogs({ departments, limit: 200 }),

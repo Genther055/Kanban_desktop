@@ -10,6 +10,7 @@ import {
   PushSubscriptionRecord,
   SupportTicketRecord,
   SupportTicketStatus,
+  TaskPauseState,
   TaskPriority,
   TaskRecord,
   TaskStatus,
@@ -32,7 +33,7 @@ export interface CreateUserInput {
   full_name: string;
   position?: string | null;
   department: DepartmentId;
-  secondary_department?: DepartmentId | null;
+  secondary_department?: string | null;
   role: UserRole;
   telegram_chat_id?: string | null;
 }
@@ -41,7 +42,7 @@ export interface UpdateUserInput {
   full_name?: string;
   position?: string | null;
   department?: DepartmentId;
-  secondary_department?: DepartmentId | null;
+  secondary_department?: string | null;
   role?: UserRole;
   password_hash?: string;
   pin_code?: string | null;
@@ -74,6 +75,33 @@ export interface UpdateTaskInput {
 }
 
 const ONBOARDING_SENTINEL = "__onboarding_v2_done__";
+const TASK_PAUSE_SENTINEL = "__task_pause_state__";
+
+function parsePauseState(raw?: string | null): TaskPauseState | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    return {
+      paused_at: typeof parsed.paused_at === "string" ? parsed.paused_at : null,
+      paused_total_ms:
+        typeof parsed.paused_total_ms === "number" &&
+        Number.isFinite(parsed.paused_total_ms)
+          ? Math.max(0, parsed.paused_total_ms)
+          : 0,
+      last_paused_at:
+        typeof parsed.last_paused_at === "string"
+          ? parsed.last_paused_at
+          : null,
+      last_resumed_at:
+        typeof parsed.last_resumed_at === "string"
+          ? parsed.last_resumed_at
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 interface LocalStoreData {
   users: UserRecord[];
@@ -266,14 +294,24 @@ function writeLocalStore(data: LocalStoreData): void {
 
 function enrichTasks(
   tasks: TaskRecord[],
-  users: UserRecord[]
+  users: UserRecord[],
+  pauseMap?: Map<string, TaskPauseState>
 ): TaskWithUsers[] {
   const userMap = new Map(users.map((u) => [u.id, u]));
   return tasks.map((t) => {
     const creator = userMap.get(t.created_by);
     const assignee = userMap.get(t.assigned_to);
+    const pause = pauseMap?.get(t.id);
     return {
       ...t,
+      ...(pause
+        ? {
+            paused_at: pause.paused_at,
+            paused_total_ms: pause.paused_total_ms,
+            last_paused_at: pause.last_paused_at ?? null,
+            last_resumed_at: pause.last_resumed_at ?? null,
+          }
+        : {}),
       creator_name: creator?.full_name ?? "Невідомо",
       creator_department: creator?.department ?? t.department,
       assignee_name: assignee?.full_name ?? "Невідомо",
@@ -530,10 +568,118 @@ export const db = {
 
   // ==================== TASKS ====================
 
+  async getPauseStatesMap(): Promise<Map<string, TaskPauseState>> {
+    const map = new Map<string, TaskPauseState>();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("activity_logs")
+        .select("task_id, details, created_at")
+        .eq("task_title", TASK_PAUSE_SENTINEL)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error || !data) return map;
+      for (const row of data as {
+        task_id: string | null;
+        details: string;
+      }[]) {
+        if (!row.task_id || map.has(row.task_id)) continue;
+        const parsed = parsePauseState(row.details);
+        if (parsed) map.set(row.task_id, parsed);
+      }
+      return map;
+    }
+    const store = readLocalStore();
+    for (const l of store.activity_logs ?? []) {
+      if (
+        l.task_title === TASK_PAUSE_SENTINEL &&
+        l.task_id &&
+        !map.has(l.task_id)
+      ) {
+        const parsed = parsePauseState(l.details);
+        if (parsed) map.set(l.task_id, parsed);
+      }
+    }
+    return map;
+  },
+
+  async saveTaskPauseState(
+    taskId: string,
+    department: DepartmentId,
+    actor: { id: string; full_name: string },
+    state: TaskPauseState
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    const serialized = JSON.stringify(state);
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabase();
+      const { data: existingRows } = await supabase
+        .from("activity_logs")
+        .select("id")
+        .eq("task_title", TASK_PAUSE_SENTINEL)
+        .eq("task_id", taskId)
+        .order("created_at", { ascending: false })
+        .limit(5);
+      if (existingRows && existingRows.length > 0) {
+        await supabase
+          .from("activity_logs")
+          .update({
+            details: serialized,
+            actor_id: actor.id,
+            actor_name: actor.full_name,
+            created_at: now,
+          })
+          .eq("id", existingRows[0].id);
+        if (existingRows.length > 1) {
+          const extraIds = existingRows.slice(1).map((r) => r.id);
+          await supabase.from("activity_logs").delete().in("id", extraIds);
+        }
+        return;
+      }
+      await supabase.from("activity_logs").insert({
+        action: "created",
+        task_id: taskId,
+        task_title: TASK_PAUSE_SENTINEL,
+        department,
+        actor_id: actor.id,
+        actor_name: actor.full_name,
+        details: serialized,
+        created_at: now,
+      });
+      return;
+    }
+    const store = readLocalStore();
+    if (!store.activity_logs) store.activity_logs = [];
+    const idx = store.activity_logs.findIndex(
+      (l) => l.task_title === TASK_PAUSE_SENTINEL && l.task_id === taskId
+    );
+    if (idx !== -1) {
+      store.activity_logs[idx].details = serialized;
+      store.activity_logs[idx].actor_id = actor.id;
+      store.activity_logs[idx].actor_name = actor.full_name;
+      store.activity_logs[idx].created_at = now;
+    } else {
+      store.activity_logs.unshift({
+        id: crypto.randomUUID(),
+        action: "created",
+        task_id: taskId,
+        task_title: TASK_PAUSE_SENTINEL,
+        department,
+        actor_id: actor.id,
+        actor_name: actor.full_name,
+        details: serialized,
+        created_at: now,
+      });
+    }
+    writeLocalStore(store);
+  },
+
   async listTasks(filters?: {
     department?: DepartmentId;
   }): Promise<TaskWithUsers[]> {
-    const users = await this.listUsers();
+    const [users, pauseMap] = await Promise.all([
+      this.listUsers(),
+      this.getPauseStatesMap().catch(() => new Map<string, TaskPauseState>()),
+    ]);
     if (isSupabaseConfigured()) {
       let query = getSupabase()
         .from("tasks")
@@ -545,7 +691,7 @@ export const db = {
       }
       const { data, error } = await query;
       if (error) throw new Error(error.message);
-      return enrichTasks((data ?? []) as TaskRecord[], users);
+      return enrichTasks((data ?? []) as TaskRecord[], users, pauseMap);
     }
     const store = readLocalStore();
     let tasks = [...store.tasks];
@@ -556,21 +702,46 @@ export const db = {
       (a, b) =>
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
-    return enrichTasks(tasks, users);
+    return enrichTasks(tasks, users, pauseMap);
   },
 
   async getTaskById(id: string): Promise<TaskRecord | null> {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from("tasks")
-        .select("*")
-        .eq("id", id)
-        .maybeSingle();
+      const [{ data, error }, pauseMap] = await Promise.all([
+        getSupabase().from("tasks").select("*").eq("id", id).maybeSingle(),
+        this.getPauseStatesMap().catch(() => new Map<string, TaskPauseState>()),
+      ]);
       if (error) throw new Error(error.message);
-      return (data as TaskRecord) ?? null;
+      if (!data) return null;
+      const pause = pauseMap.get(id);
+      return {
+        ...(data as TaskRecord),
+        ...(pause
+          ? {
+              paused_at: pause.paused_at,
+              paused_total_ms: pause.paused_total_ms,
+              last_paused_at: pause.last_paused_at ?? null,
+              last_resumed_at: pause.last_resumed_at ?? null,
+            }
+          : {}),
+      };
     }
     const store = readLocalStore();
-    return store.tasks.find((t) => t.id === id) ?? null;
+    const found = store.tasks.find((t) => t.id === id) ?? null;
+    if (!found) return null;
+    const pauseMap = await this.getPauseStatesMap().catch(
+      () => new Map<string, TaskPauseState>()
+    );
+    const pause = pauseMap.get(id);
+    return pause
+      ? {
+          ...found,
+          paused_at: pause.paused_at,
+          paused_total_ms: pause.paused_total_ms,
+          last_paused_at: pause.last_paused_at ?? null,
+          last_resumed_at: pause.last_resumed_at ?? null,
+        }
+      : found;
   },
 
   async createTasks(inputs: CreateTaskInput[]): Promise<TaskWithUsers[]> {
@@ -625,7 +796,10 @@ export const db = {
     input: UpdateTaskInput
   ): Promise<TaskWithUsers | null> {
     const now = new Date().toISOString();
-    const users = await this.listUsers();
+    const [users, pauseMap] = await Promise.all([
+      this.listUsers(),
+      this.getPauseStatesMap().catch(() => new Map<string, TaskPauseState>()),
+    ]);
     if (isSupabaseConfigured()) {
       const { data, error } = await getSupabase()
         .from("tasks")
@@ -635,7 +809,7 @@ export const db = {
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!data) return null;
-      return enrichTasks([data as TaskRecord], users)[0];
+      return enrichTasks([data as TaskRecord], users, pauseMap)[0];
     }
     const store = readLocalStore();
     const idx = store.tasks.findIndex((t) => t.id === id);
@@ -646,7 +820,7 @@ export const db = {
       updated_at: now,
     };
     writeLocalStore(store);
-    return enrichTasks([store.tasks[idx]], users)[0];
+    return enrichTasks([store.tasks[idx]], users, pauseMap)[0];
   },
 
   async deleteTask(id: string): Promise<boolean> {

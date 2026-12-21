@@ -15,7 +15,12 @@ import {
   DepartmentId,
   TaskWithUsers,
 } from "@/lib/types";
-import { formatDuration, formatFullDateTime, formatTimeShort } from "@/lib/time";
+import {
+  formatFullDateTime,
+  formatMsDuration,
+  formatTimeShort,
+  getNetWorkMs,
+} from "@/lib/time";
 
 interface ArchiveModalProps {
   archivedTasks: TaskWithUsers[];
@@ -198,10 +203,7 @@ export function ArchiveModal({
 
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-800 font-medium">
                       <Timer className="w-3 h-3" />
-                      {formatDuration(
-                        task.started_at || task.created_at,
-                        task.completed_at || task.updated_at
-                      )}
+                      {formatMsDuration(getNetWorkMs(task))}
                     </span>
                   </div>
                 </div>

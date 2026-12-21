@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { userHasDepartment } from "@/lib/types";
 
 export async function POST(request: Request) {
   try {
@@ -26,9 +27,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const allowedDept =
-      log.department === current.department ||
-      log.department === current.secondary_department;
+    const allowedDept = userHasDepartment(current, log.department);
 
     if (current.role !== "admin" && !allowedDept) {
       return NextResponse.json(
