@@ -342,6 +342,10 @@ export async function checkAndBroadcastPowerAlert(
 }> {
   const { nextChangeMinutes, nextChangeTime, nextChangeType, nextEventKey } =
     schedule;
+  // Тихі години: не надсилати сповіщення про світло з 20:00 до 08:00
+  if (schedule.currentHour >= 20 || schedule.currentHour < 8) {
+    return { triggered: false, pushSent: 0, inAppSent: 0 };
+  }
   if (
     nextChangeMinutes === null ||
     !nextChangeTime ||

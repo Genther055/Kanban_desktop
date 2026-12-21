@@ -70,7 +70,9 @@ export function PowerScheduleBar({
       const json = (await res.json()) as PowerData;
       setData(json);
 
+      const isQuietHours = json.currentHour >= 20 || json.currentHour < 8;
       if (
+        !isQuietHours &&
         !json.isStale &&
         json.nextChangeMinutes !== null &&
         json.nextChangeMinutes <= 15 &&
