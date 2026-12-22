@@ -70,6 +70,19 @@ import { ArchiveModal } from "./ArchiveModal";
 import { AdminChatModal } from "./AdminChatModal";
 import { DailyReportModal } from "./DailyReportModal";
 
+function normalizeSearchText(raw: string): string {
+  const map: Record<string, string> = {
+    a: "а", b: "в", c: "с", e: "е", h: "н", i: "і",
+    k: "к", m: "м", o: "о", p: "р", t: "т", x: "х",
+    y: "у",
+  };
+  return raw
+    .toLowerCase()
+    .split("")
+    .map((ch) => map[ch] ?? ch)
+    .join("");
+}
+
 export function KanbanApp() {
   const [authLoaded, setAuthLoaded] = useState(false);
   const [user, setUser] = useState<SafeUser | null>(null);
@@ -723,18 +736,31 @@ export function KanbanApp() {
       )
         return false;
       if (dateFilter === "today" && !isTodayIso(t.created_at)) return false;
-      if (
-        q &&
-        !t.title.toLowerCase().includes(q) &&
-        !t.description.toLowerCase().includes(q) &&
-        !t.assignee_name.toLowerCase().includes(q) &&
-        !t.creator_name.toLowerCase().includes(q)
-      ) {
-        return false;
+      if (q) {
+        const nq = normalizeSearchText(q);
+        const hay = normalizeSearchText(
+          `${t.title} ${t.description} ${t.assignee_name} ${(t.assignee_names || []).join(" ")} ${t.creator_name}`
+        );
+        if (!hay.includes(nq)) return false;
       }
       return true;
     });
   }, [activeTasks, selectedDept, onlyMine, user, dateFilter, search]);
+
+  // Живий випадаючий список пошуку по ВСІХ доступних задачах (включно з Архів)
+  const searchDropdownResults = useMemo(() => {
+    const q = search.trim();
+    if (!q) return [];
+    const nq = normalizeSearchText(q);
+    return tasks
+      .filter((t) => {
+        const hay = normalizeSearchText(
+          `${t.title} ${t.description} ${t.assignee_name} ${(t.assignee_names || []).join(" ")} ${t.creator_name}`
+        );
+        return hay.includes(nq);
+      })
+      .slice(0, 12);
+  }, [tasks, search]);
 
   const tasksByStatus = useMemo(() => {
     const grouped: Record<TaskStatus, TaskWithUsers[]> = {
@@ -1210,26 +1236,84 @@ export function KanbanApp() {
 
           <div className="flex items-center gap-1.5">
             {showSearch ? (
-              <div className="flex items-center bg-white/80 border border-white rounded-full px-2.5 py-1">
-                <Search className="w-3.5 h-3.5 text-zinc-400 mr-1.5" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Пошук..."
-                  autoFocus
-                  className="w-28 sm:w-44 bg-transparent text-xs text-zinc-900 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch("");
-                    setShowSearch(false);
-                  }}
-                  className="text-zinc-400 hover:text-zinc-700 ml-1"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+              <div className="relative">
+                <div className="flex items-center bg-white border border-zinc-300 rounded-full px-2.5 py-1 shadow-xs">
+                  <Search className="w-3.5 h-3.5 text-zinc-400 mr-1.5" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Пошук задач..."
+                    autoFocus
+                    className="w-32 sm:w-48 bg-transparent text-xs text-zinc-900 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setShowSearch(false);
+                    }}
+                    className="text-zinc-400 hover:text-zinc-700 ml-1"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {search.trim().length > 0 && (
+                  <div className="absolute right-0 mt-1.5 w-[calc(100vw-24px)] max-w-sm rounded-2xl bg-white border border-zinc-200 shadow-xl z-40 max-h-72 overflow-y-auto divide-y divide-zinc-100">
+                    {searchDropdownResults.length === 0 ? (
+                      <div className="p-3.5 text-xs text-zinc-400 text-center">
+                        Нічого не знайдено за «{search}»
+                      </div>
+                    ) : (
+                      searchDropdownResults.map((item) => {
+                        const dept = DEPARTMENT_MAP[item.department];
+                        const archived = isTaskArchived(item);
+                        const statusText = archived
+                          ? "Архів"
+                          : item.status === "done"
+                            ? "Готово"
+                            : item.status === "in_progress"
+                              ? "В роботі"
+                              : "Виконати";
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              handleOpenTask(item);
+                              setShowSearch(false);
+                            }}
+                            className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 transition space-y-0.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-zinc-900 truncate">
+                                {item.title}
+                              </span>
+                              <span
+                                className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                                  archived
+                                    ? "bg-zinc-200 text-zinc-700"
+                                    : item.status === "done"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : item.status === "in_progress"
+                                        ? "bg-sky-100 text-sky-800"
+                                        : "bg-zinc-100 text-zinc-700"
+                                }`}
+                              >
+                                {statusText}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-zinc-500 truncate">
+                              {dept?.shortName ?? item.department} ·{" "}
+                              {item.assignee_name} · від {item.creator_name}
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <button
