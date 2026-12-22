@@ -60,6 +60,39 @@ export function ArchiveModal({
       });
   }, [archivedTasks, search, deptFilter]);
 
+  const groupedByDay = useMemo(() => {
+    const groups: { key: string; label: string; items: TaskWithUsers[] }[] = [];
+    const byKey = new Map<string, TaskWithUsers[]>();
+    const pad = (n: number) => String(n).padStart(2, "0");
+
+    for (const task of filtered) {
+      const d = new Date(task.completed_at || task.updated_at);
+      const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key)!.push(task);
+    }
+
+    const now = new Date();
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const yestKey = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+
+    for (const [key, items] of byKey.entries()) {
+      const d = new Date(items[0].completed_at || items[0].updated_at);
+      const dateStr = d.toLocaleDateString("uk-UA", {
+        weekday: "short",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+      const prefix =
+        key === todayKey ? "Сьогодні · " : key === yestKey ? "Вчора · " : "";
+      groups.push({ key, label: `${prefix}${dateStr}`, items });
+    }
+    return groups;
+  }, [filtered]);
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-zinc-950/35 backdrop-blur-md p-0 sm:p-4">
       <div className="w-full sm:max-w-2xl glass-modal rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden">
@@ -134,7 +167,15 @@ export function ArchiveModal({
               </p>
             </div>
           ) : (
-            filtered.map((task) => {
+            groupedByDay.map((group) => (
+              <div key={group.key} className="space-y-2">
+                <div className="sticky top-0 z-10 flex items-center justify-between px-3 py-1.5 rounded-xl bg-zinc-100/95 backdrop-blur-sm border border-zinc-200/80 text-xs font-semibold text-zinc-700 capitalize">
+                  <span>{group.label}</span>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white text-zinc-600 border border-zinc-200">
+                    {group.items.length}
+                  </span>
+                </div>
+                {group.items.map((task) => {
               const dept = DEPARTMENT_MAP[task.department];
               return (
                 <div
@@ -208,7 +249,9 @@ export function ArchiveModal({
                   </div>
                 </div>
               );
-            })
+            })}
+              </div>
+            ))
           )}
         </div>
       </div>
