@@ -847,7 +847,7 @@ export function KanbanApp() {
   const activeDeptInfo = DEPARTMENT_MAP[selectedDept];
 
   return (
-    <div className="min-h-screen flex flex-col pb-24 md:pb-8">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col pb-24 md:pb-8">
       {/* Sticky Frosted Glass Header (with Android/iOS safe-area top inset) */}
       <header className="sticky top-0 z-30 glass-bar safe-top-header">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-14 py-1.5 flex items-center justify-between gap-2">
@@ -1267,9 +1267,9 @@ export function KanbanApp() {
         {/* Subtle Filter Chips */}
         <div
           data-tour="filters"
-          className="flex items-center justify-between gap-2"
+          className="flex items-center justify-between gap-2 min-w-0"
         >
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
             <button
               type="button"
               onClick={() =>

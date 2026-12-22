@@ -161,6 +161,8 @@
   html,
   body {
     min-height: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
     color: #18181b;
     -webkit-tap-highlight-color: transparent;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI",
