@@ -992,9 +992,42 @@ export function KanbanApp() {
           </div>
         </div>
 
-        {/* Department Switcher + «Від мене» delegated tasks tab */}
+        {/* Department Switcher + «Мені» / «Від мене» / «Архів» / «Чат» */}
         <div data-tour="dept-tabs" className="border-t border-white/50">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar">
+            {/* Mobile compact department dropdown */}
+            <select
+              value={viewMode === "board" ? selectedDept : ""}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (isValidDepartment(val)) {
+                  setSelectedDept(val);
+                  setViewMode("board");
+                }
+              }}
+              aria-label="Обрати відділ"
+              className="md:hidden shrink-0 px-3 py-1.5 rounded-full bg-zinc-900 text-white text-xs font-semibold shadow-sm focus:outline-none max-w-[165px]"
+            >
+              {viewMode !== "board" && (
+                <option value="" disabled>
+                  Відділ...
+                </option>
+              )}
+              {visibleDepartments.map((dept) => {
+                const count = deptCounts[dept.id] || 0;
+                return (
+                  <option
+                    key={dept.id}
+                    value={dept.id}
+                    className="bg-white text-zinc-900"
+                  >
+                    {dept.name}
+                    {count > 0 ? ` (${count})` : ""}
+                  </option>
+                );
+              })}
+            </select>
+
             {visibleDepartments.map((dept) => {
               const active = viewMode === "board" && selectedDept === dept.id;
               const count = deptCounts[dept.id] || 0;
@@ -1006,7 +1039,7 @@ export function KanbanApp() {
                     setSelectedDept(dept.id);
                     setViewMode("board");
                   }}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
+                  className={`hidden md:inline-flex shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
                     active
                       ? "bg-zinc-900 text-white shadow-sm"
                       : "bg-white/60 text-zinc-700 hover:bg-white/85 border border-white/80"
