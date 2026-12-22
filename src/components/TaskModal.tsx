@@ -405,6 +405,30 @@ export function TaskModal({
     }
   }
 
+  async function handleCompleteChainStep(stepIdx: number) {
+    if (!task) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chain_complete_step: stepIdx }),
+      });
+      if (res.ok) {
+        onSaved();
+        onClose();
+      } else {
+        const d = await res.json();
+        setError(d.error || "Не вдалося позначити етап");
+      }
+    } catch {
+      setError("Помилка з'єднання");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDelete() {
     if (!task) return;
     if (
@@ -565,43 +589,73 @@ export function TaskModal({
               </div>
             )}
 
-            {task.chain && task.chain.steps.length > 0 && (
-              <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200/80 space-y-2">
-                <div className="text-xs font-bold text-indigo-950">
-                  Ланцюжок виконання ({task.chain.steps.filter((s) => s.status === "done").length}/{task.chain.steps.length} готово)
-                </div>
-                <div className="space-y-1.5">
-                  {task.chain.steps.map((step, idx) => (
-                    <div
-                      key={`${step.user_id}-${idx}`}
-                      className={`flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${
-                        step.status === "done"
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                          : step.status === "active"
-                            ? "bg-white border-blue-300 text-blue-950 font-semibold"
-                            : "bg-white/60 border-slate-200 text-slate-500"
-                      }`}
-                    >
-                      <span className="truncate">
-                        {step.status === "done"
-                          ? "✅"
-                          : step.status === "active"
-                            ? "🔵"
-                            : "⏳"}{" "}
-                        {idx + 1}. {step.user_name}
-                      </span>
-                      <span className="text-[11px] shrink-0">
-                        {step.status === "done" && step.completed_at
-                          ? formatFullDateTime(step.completed_at).slice(-5)
-                          : step.status === "active"
-                            ? "зараз тут"
-                            : "очікує"}
-                      </span>
+            {task.chain && task.chain.steps.length > 0 && (() => {
+              const canManualCheck =
+                currentUser.role === "admin" ||
+                task.created_by === currentUser.id;
+              return (
+                <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-indigo-950">
+                      Ланцюжок виконання (
+                      {task.chain.steps.filter((s) => s.status === "done").length}
+                      /{task.chain.steps.length} готово)
                     </div>
-                  ))}
+                    {canManualCheck && (
+                      <span className="text-[10px] text-indigo-700 font-medium">
+                        можна позначити вручну
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    {task.chain.steps.map((step, idx) => (
+                      <div
+                        key={`${step.user_id}-${idx}`}
+                        className={`flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${
+                          step.status === "done"
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                            : step.status === "active"
+                              ? "bg-white border-blue-300 text-blue-950 font-semibold"
+                              : "bg-white/60 border-slate-200 text-slate-500"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {canManualCheck && step.status !== "done" ? (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleCompleteChainStep(idx)}
+                              title="Позначити цей етап як виконаний (запишеться в журнал активності)"
+                              className="w-5 h-5 rounded-md border border-indigo-400 bg-white hover:bg-emerald-500 hover:border-emerald-500 hover:text-white flex items-center justify-center shrink-0 transition"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                          ) : (
+                            <span className="shrink-0">
+                              {step.status === "done"
+                                ? "✅"
+                                : step.status === "active"
+                                  ? "🔵"
+                                  : "⏳"}
+                            </span>
+                          )}
+                          <span className="truncate">
+                            {idx + 1}. {step.user_name}
+                          </span>
+                        </div>
+                        <span className="text-[11px] shrink-0">
+                          {step.status === "done" && step.completed_at
+                            ? formatFullDateTime(step.completed_at).slice(-5)
+                            : step.status === "active"
+                              ? "зараз тут"
+                              : "очікує"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1.5 text-xs text-slate-600">
               <div className="flex items-center gap-1.5 font-semibold text-slate-700 mb-1">

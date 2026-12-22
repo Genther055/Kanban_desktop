@@ -210,6 +210,132 @@ export async function PATCH(
       }
     }
 
+    // Ручна позначка готовності етапу ланцюжка автором задачі або адміном (із записом у журнал активності)
+    if (typeof body.chain_complete_step === "number") {
+      if (current.role !== "admin" && existing.created_by !== current.id) {
+        return NextResponse.json(
+          { error: "Позначати етап вручну може лише автор задачі або адмін" },
+          { status: 403 }
+        );
+      }
+      const chainMap = await db.getChainStatesMap().catch(() => null);
+      const chain = chainMap?.get(id);
+      const stepIdx = body.chain_complete_step;
+      if (!chain || stepIdx < 0 || stepIdx >= chain.steps.length) {
+        return NextResponse.json(
+          { error: "Етап ланцюжка не знайдено" },
+          { status: 404 }
+        );
+      }
+      const targetStep = chain.steps[stepIdx];
+      if (targetStep.status === "done") {
+        const all = await db.listTasks({ department: existing.department });
+        return NextResponse.json({
+          task: all.find((t) => t.id === id) ?? null,
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedSteps = chain.steps.map((s, idx) =>
+        idx === stepIdx
+          ? {
+              ...s,
+              status: "done" as const,
+              started_at: s.started_at || nowIso,
+              completed_at: nowIso,
+            }
+          : s
+      );
+
+      await db.createActivityLog({
+        action: "moved",
+        task_id: id,
+        task_title: existing.title,
+        department: targetStep.department,
+        actor_id: current.id,
+        actor_name: current.full_name,
+        details: `Крок ${stepIdx + 1} (${targetStep.user_name}) позначено готовим вручну (${current.full_name})`,
+      });
+
+      const nextPendingIdx = updatedSteps.findIndex((s) => s.status !== "done");
+      if (nextPendingIdx !== -1) {
+        if (updatedSteps[nextPendingIdx].status === "pending") {
+          updatedSteps[nextPendingIdx] = {
+            ...updatedSteps[nextPendingIdx],
+            status: "active" as const,
+            started_at: null,
+            completed_at: null,
+          };
+        }
+        const nextStep = updatedSteps[nextPendingIdx];
+        const nextChain = { steps: updatedSteps, current_index: nextPendingIdx };
+
+        await db.saveTaskChainState(
+          id,
+          nextStep.department,
+          { id: current.id, full_name: current.full_name },
+          nextChain
+        );
+
+        const taskUpdates: UpdateTaskInput = {};
+        if (stepIdx === chain.current_index) {
+          taskUpdates.status = "todo";
+          taskUpdates.assigned_to = nextStep.user_id;
+          taskUpdates.department = nextStep.department;
+          taskUpdates.started_at = null;
+          taskUpdates.completed_at = null;
+          taskUpdates.seen_at = null;
+
+          if (nextStep.user_id !== current.id) {
+            await notifyTaskAssigned({
+              recipientUserId: nextStep.user_id,
+              senderName: current.full_name,
+              senderDepartment: current.department,
+              taskId: id,
+              taskTitle: `${nextPendingIdx + 1}/${updatedSteps.length}: ${existing.title}`,
+              taskDepartment: nextStep.department,
+              isUrgent: existing.priority === "urgent",
+            });
+          }
+        }
+
+        const updated =
+          Object.keys(taskUpdates).length > 0
+            ? await db.updateTask(id, taskUpdates)
+            : null;
+        if (updated) {
+          return NextResponse.json({
+            task: { ...updated, chain: nextChain },
+            chainForwarded: stepIdx === chain.current_index,
+            nextAssigneeName: nextStep.user_name,
+          });
+        }
+        const all = await db.listTasks({ department: existing.department });
+        return NextResponse.json({
+          task: all.find((t) => t.id === id) ?? null,
+        });
+      } else {
+        const finalChain = {
+          steps: updatedSteps,
+          current_index: updatedSteps.length,
+        };
+        await db.saveTaskChainState(
+          id,
+          existing.department,
+          { id: current.id, full_name: current.full_name },
+          finalChain
+        );
+        const completed = await db.updateTask(id, {
+          status: "done",
+          started_at: existing.started_at || nowIso,
+          completed_at: nowIso,
+        });
+        return NextResponse.json({
+          task: completed ? { ...completed, chain: finalChain } : null,
+        });
+      }
+    }
+
     const updates: UpdateTaskInput = {};
     const now = new Date().toISOString();
 
