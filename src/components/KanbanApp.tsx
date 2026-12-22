@@ -873,7 +873,7 @@ export function KanbanApp() {
               title="Внести список задач на день (кілька задач)"
             >
               <Sun className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span>План на день</span>
+              <span className="hidden sm:inline">План на день</span>
             </button>
 
             <button
@@ -994,7 +994,7 @@ export function KanbanApp() {
 
         {/* Department Switcher + «Від мене» delegated tasks tab */}
         <div data-tour="dept-tabs" className="border-t border-white/50">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar">
             {visibleDepartments.map((dept) => {
               const active = viewMode === "board" && selectedDept === dept.id;
               const count = deptCounts[dept.id] || 0;
@@ -1242,7 +1242,7 @@ export function KanbanApp() {
               onClick={() =>
                 setDateFilter(dateFilter === "today" ? "all" : "today")
               }
-              className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-medium transition ${
                 dateFilter === "today"
                   ? "bg-zinc-900 text-white"
                   : "bg-white/60 text-zinc-600 hover:bg-white/85 border border-white/80"
@@ -1256,7 +1256,7 @@ export function KanbanApp() {
                 <button
                   type="button"
                   onClick={() => setOnlyMine((v) => !v)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                  className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-medium transition ${
                     onlyMine
                       ? "bg-zinc-900 text-white"
                       : "bg-white/60 text-zinc-600 hover:bg-white/85 border border-white/80"
