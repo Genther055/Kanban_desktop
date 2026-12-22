@@ -178,6 +178,7 @@ export interface TaskChainStep {
   user_name: string;
   department: DepartmentId;
   status: "pending" | "active" | "done";
+  note?: string | null;
   started_at?: string | null;
   completed_at?: string | null;
 }

@@ -114,6 +114,7 @@ export function TaskModal({
   const [assignmentMode, setAssignmentMode] = useState<"shared" | "chain">(
     "shared"
   );
+  const [chainNotes, setChainNotes] = useState<Record<string, string>>({});
   const [assigneeSearch, setAssigneeSearch] = useState("");
   const [assigneeDeptFilter, setAssigneeDeptFilter] = useState<string>("all");
   const [department, setDepartment] = useState<DepartmentId>(
@@ -350,6 +351,9 @@ export function TaskModal({
             ? {
                 assigned_to_ids: targetIds,
                 assignment_mode: targetIds.length > 1 ? assignmentMode : "shared",
+                ...(targetIds.length > 1 && assignmentMode === "chain"
+                  ? { chain_notes: chainNotes }
+                  : {}),
               }
             : {}),
           priority,
@@ -611,7 +615,7 @@ export function TaskModal({
                     {task.chain.steps.map((step, idx) => (
                       <div
                         key={`${step.user_id}-${idx}`}
-                        className={`flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${
+                        className={`flex flex-col gap-1 text-xs px-2.5 py-1.5 rounded-lg border ${
                           step.status === "done"
                             ? "bg-emerald-50 border-emerald-200 text-emerald-900"
                             : step.status === "active"
@@ -619,37 +623,44 @@ export function TaskModal({
                               : "bg-white/60 border-slate-200 text-slate-500"
                         }`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          {canManualCheck && step.status !== "done" ? (
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => handleCompleteChainStep(idx)}
-                              title="Позначити цей етап як виконаний (запишеться в журнал активності)"
-                              className="w-5 h-5 rounded-md border border-indigo-400 bg-white hover:bg-emerald-500 hover:border-emerald-500 hover:text-white flex items-center justify-center shrink-0 transition"
-                            >
-                              <Check className="w-3 h-3" />
-                            </button>
-                          ) : (
-                            <span className="shrink-0">
-                              {step.status === "done"
-                                ? "✅"
-                                : step.status === "active"
-                                  ? "🔵"
-                                  : "⏳"}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {canManualCheck && step.status !== "done" ? (
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleCompleteChainStep(idx)}
+                                title="Позначити цей етап як виконаний (запишеться в журнал активності)"
+                                className="w-5 h-5 rounded-md border border-indigo-400 bg-white hover:bg-emerald-500 hover:border-emerald-500 hover:text-white flex items-center justify-center shrink-0 transition"
+                              >
+                                <Check className="w-3 h-3" />
+                              </button>
+                            ) : (
+                              <span className="shrink-0">
+                                {step.status === "done"
+                                  ? "✅"
+                                  : step.status === "active"
+                                    ? "🔵"
+                                    : "⏳"}
+                              </span>
+                            )}
+                            <span className="truncate">
+                              {idx + 1}. {step.user_name}
                             </span>
-                          )}
-                          <span className="truncate">
-                            {idx + 1}. {step.user_name}
+                          </div>
+                          <span className="text-[11px] shrink-0">
+                            {step.status === "done" && step.completed_at
+                              ? formatFullDateTime(step.completed_at).slice(-5)
+                              : step.status === "active"
+                                ? "зараз тут"
+                                : "очікує"}
                           </span>
                         </div>
-                        <span className="text-[11px] shrink-0">
-                          {step.status === "done" && step.completed_at
-                            ? formatFullDateTime(step.completed_at).slice(-5)
-                            : step.status === "active"
-                              ? "зараз тут"
-                              : "очікує"}
-                        </span>
+                        {step.note && (
+                          <div className="pl-7 text-[11px] font-normal text-slate-600 whitespace-pre-wrap break-words">
+                            {step.note}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1117,9 +1128,39 @@ export function TaskModal({
                 )}
 
                 {assignmentMode === "chain" && selectedAssignees.length > 1 && (
-                  <div className="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-2.5 py-1.5">
-                    Задача піде по черзі: щойно <b>1-й</b> натисне «Готово», вона
-                    автоматично перейде до <b>2-го</b> (+ Push), і так далі.
+                  <div className="space-y-2">
+                    <div className="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-2.5 py-1.5">
+                      Задача піде по черзі: щойно <b>1-й</b> натисне «Готово», вона
+                      автоматично перейде до <b>2-го</b> (+ Push), і так далі.
+                    </div>
+                    <div className="space-y-1.5">
+                      {selectedAssignees.map((uid, idx) => {
+                        const u = activeUsers.find((item) => item.id === uid);
+                        if (!u) return null;
+                        return (
+                          <div
+                            key={`note-${uid}`}
+                            className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5"
+                          >
+                            <span className="text-[11px] font-bold text-indigo-700 shrink-0">
+                              {idx + 1}.
+                            </span>
+                            <input
+                              type="text"
+                              value={chainNotes[uid] || ""}
+                              onChange={(e) =>
+                                setChainNotes((prev) => ({
+                                  ...prev,
+                                  [uid]: e.target.value,
+                                }))
+                              }
+                              placeholder={`Коментар для ${u.full_name.split(" ")[0]} (необов'язково)...`}
+                              className="flex-1 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none min-w-0"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 

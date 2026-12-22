@@ -179,8 +179,13 @@ export async function POST(request: Request) {
       const isChainMode = body?.assignment_mode === "chain";
 
       if (isChainMode) {
+        const rawNotes: Record<string, string> =
+          body?.chain_notes && typeof body.chain_notes === "object"
+            ? body.chain_notes
+            : {};
         const chainSteps = rawAssigneeIds.map((uid, idx) => {
           const u = userMap.get(uid);
+          const stepNote = String(rawNotes[uid] ?? rawNotes[String(idx)] ?? "").trim();
           return {
             user_id: uid,
             user_name: u?.full_name ?? "Невідомо",
@@ -189,6 +194,7 @@ export async function POST(request: Request) {
               | "active"
               | "pending"
               | "done",
+            note: stepNote || null,
             started_at: null,
             completed_at: null,
           };
