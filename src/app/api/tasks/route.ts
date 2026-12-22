@@ -48,7 +48,8 @@ export async function GET(request: Request) {
         allowedDepts.has(t.department) ||
         t.created_by === current.id ||
         t.assigned_to === current.id ||
-        Boolean(t.assignee_ids?.includes(current.id))
+        Boolean(t.assignee_ids?.includes(current.id)) ||
+        Boolean(t.chain?.steps.some((s) => s.user_id === current.id))
     );
     return NextResponse.json(
       { tasks },

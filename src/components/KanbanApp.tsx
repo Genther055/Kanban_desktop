@@ -706,12 +706,20 @@ export function KanbanApp() {
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return activeTasks.filter((t) => {
-      if (t.department !== selectedDept) return false;
+      const isMyChain =
+        Boolean(user && t.chain) &&
+        (t.created_by === user!.id ||
+          t.chain!.steps.some((s) => s.user_id === user!.id));
+      const matchesDept =
+        t.department === selectedDept ||
+        (isMyChain && user && selectedDept === user.department);
+      if (!matchesDept) return false;
       if (
         onlyMine &&
         user &&
         t.assigned_to !== user.id &&
-        !t.assignee_ids?.includes(user.id)
+        !t.assignee_ids?.includes(user.id) &&
+        !isMyChain
       )
         return false;
       if (dateFilter === "today" && !isTodayIso(t.created_at)) return false;
@@ -735,10 +743,24 @@ export function KanbanApp() {
       done: [],
     };
     for (const t of visibleTasks) {
-      grouped[t.status].push(t);
+      let col: TaskStatus = t.status;
+      if (user && t.chain && t.chain.steps.length > 0) {
+        const myStep = t.chain.steps.find((s) => s.user_id === user.id);
+        const allDone = t.chain.steps.every((s) => s.status === "done");
+        if (allDone || t.status === "done") {
+          col = "done";
+        } else if (myStep && myStep.status === "done") {
+          // Свій етап уже завершено — залишаємо задачу в «Готово» для звітності, але з доступом до всіх наступних галочок
+          col = "done";
+        } else if (t.created_by === user.id && t.assigned_to !== user.id) {
+          // Автор бачить активний ланцюжок у своїй колонці «В роботі», поки інші виконують наступні кроки
+          col = "in_progress";
+        }
+      }
+      grouped[col].push(t);
     }
     return grouped;
-  }, [visibleTasks]);
+  }, [visibleTasks, user]);
 
   if (!authLoaded) {
     return (
