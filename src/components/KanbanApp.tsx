@@ -29,6 +29,7 @@ import {
   Archive,
   MessageCircle,
   FileSpreadsheet,
+  Inbox,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -105,7 +106,7 @@ export function KanbanApp() {
 
   // Board UI state
   const [selectedDept, setSelectedDept] = useState<DepartmentId>("design");
-  const [viewMode, setViewMode] = useState<"board" | "sent">("board");
+  const [viewMode, setViewMode] = useState<"board" | "sent" | "inbox">("board");
   const [mobileColumn, setMobileColumn] = useState<TaskStatus>("todo");
   const [onlyMine, setOnlyMine] = useState(false);
   const [dateFilter, setDateFilter] = useState<"all" | "today">("all");
@@ -716,6 +717,38 @@ export function KanbanApp() {
     [activeTasks, user]
   );
 
+  // Задачі, які призначені поточному користувачеві (від колег або собі)
+  const inboxTasks = useMemo(() => {
+    if (!user) return [];
+    const q = search.trim().toLowerCase();
+    return activeTasks.filter((t) => {
+      const isForMe =
+        t.assigned_to === user.id || Boolean(t.assignee_ids?.includes(user.id));
+      if (!isForMe) return false;
+      if (dateFilter === "today" && !isTodayIso(t.created_at)) return false;
+      if (q) {
+        const nq = normalizeSearchText(q);
+        const hay = normalizeSearchText(
+          `${t.title} ${t.description} ${t.creator_name}`
+        );
+        if (!hay.includes(nq)) return false;
+      }
+      return true;
+    });
+  }, [activeTasks, user, dateFilter, search]);
+
+  const inboxActiveCount = useMemo(
+    () =>
+      activeTasks.filter(
+        (t) =>
+          user &&
+          (t.assigned_to === user.id ||
+            Boolean(t.assignee_ids?.includes(user.id))) &&
+          t.status !== "done"
+      ).length,
+    [activeTasks, user]
+  );
+
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return activeTasks.filter((t) => {
@@ -822,7 +855,9 @@ export function KanbanApp() {
             <div className="font-semibold text-base text-zinc-900 tracking-tight truncate">
               {viewMode === "sent"
                 ? "Від мене"
-                : activeDeptInfo?.name ?? "Канбан"}
+                : viewMode === "inbox"
+                  ? "Мені"
+                  : activeDeptInfo?.name ?? "Канбан"}
             </div>
             <div className="text-[11px] text-zinc-500 truncate">
               {user.full_name}
@@ -996,6 +1031,31 @@ export function KanbanApp() {
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() => setViewMode("inbox")}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
+                viewMode === "inbox"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100/80 border border-emerald-200/70"
+              }`}
+              title="Усі задачі, призначені особисто вам"
+            >
+              <Inbox className="w-3 h-3 shrink-0" />
+              <span>Мені</span>
+              {inboxActiveCount > 0 && (
+                <span
+                  className={`text-[10px] font-semibold px-1.5 rounded-full ${
+                    viewMode === "inbox"
+                      ? "bg-white/20 text-white"
+                      : "bg-emerald-600/15 text-emerald-800"
+                  }`}
+                >
+                  {inboxActiveCount}
+                </span>
+              )}
+            </button>
 
             <button
               type="button"
@@ -1378,7 +1438,27 @@ export function KanbanApp() {
 
       {/* Main Board Area */}
       <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 flex-1">
-        {viewMode === "sent" ? (
+        {viewMode === "inbox" ? (
+          /* Single-column list of tasks assigned to the current user */
+          <div className="max-w-3xl mx-auto pt-2 space-y-3">
+            {inboxTasks.length === 0 ? (
+              <div className="glass-surface rounded-2xl p-8 text-center text-sm text-zinc-400">
+                Наразі у вас немає призначених задач.
+              </div>
+            ) : (
+              inboxTasks.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  currentUserId={user.id}
+                  onMove={handleMoveTask}
+                  onPauseAction={handlePauseAction}
+                  onOpen={handleOpenTask}
+                />
+              ))
+            )}
+          </div>
+        ) : viewMode === "sent" ? (
           /* Single-column list of tasks delegated by current user to others */
           <div className="max-w-3xl mx-auto pt-2 space-y-3">
             {sentTasks.length === 0 ? (
