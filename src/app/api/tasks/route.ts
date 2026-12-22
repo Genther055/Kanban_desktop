@@ -5,6 +5,7 @@ import { notifyTaskAssigned } from "@/lib/notifications";
 import {
   getUserDepartments,
   isValidDepartment,
+  TaskChainState,
   userHasDepartment,
 } from "@/lib/types";
 
@@ -173,6 +174,80 @@ export async function POST(request: Request) {
           : null;
       const taskDept =
         primaryUser?.department ?? explicitDept ?? current.department;
+
+      const isChainMode = body?.assignment_mode === "chain";
+
+      if (isChainMode) {
+        const chainSteps = rawAssigneeIds.map((uid, idx) => {
+          const u = userMap.get(uid);
+          return {
+            user_id: uid,
+            user_name: u?.full_name ?? "Невідомо",
+            department: u?.department ?? explicitDept ?? current.department,
+            status: (idx === 0 ? "active" : "pending") as
+              | "active"
+              | "pending"
+              | "done",
+            started_at: null,
+            completed_at: null,
+          };
+        });
+        const chainState: TaskChainState = {
+          steps: chainSteps,
+          current_index: 0,
+        };
+
+        const [created] = await db.createTasks([
+          {
+            title,
+            description: String(body?.description ?? "").trim(),
+            department: chainSteps[0].department,
+            priority: body?.priority === "urgent" ? "urgent" : "normal",
+            created_by: current.id,
+            assigned_to: chainSteps[0].user_id,
+            source_task_id: body?.source_task_id || null,
+            due_at: dueAt,
+          },
+        ]);
+
+        await db.saveTaskChainState(
+          created.id,
+          created.department,
+          { id: current.id, full_name: current.full_name },
+          chainState
+        );
+
+        await db.createActivityLog({
+          action: "created",
+          task_id: created.id,
+          task_title: created.title,
+          department: created.department,
+          actor_id: current.id,
+          actor_name: current.full_name,
+          details: `Ланцюжок: ${chainSteps.map((s, i) => `${i + 1}. ${s.user_name}`).join(" → ")}`,
+        });
+
+        if (chainSteps[0].user_id !== current.id) {
+          await notifyTaskAssigned({
+            recipientUserId: chainSteps[0].user_id,
+            senderName: current.full_name,
+            senderDepartment: current.department,
+            taskId: created.id,
+            taskTitle: `1/${chainSteps.length}: ${created.title}`,
+            taskDepartment: chainSteps[0].department,
+            isUrgent: created.priority === "urgent",
+          });
+        }
+
+        return NextResponse.json(
+          {
+            task: { ...created, chain: chainState },
+            tasks: [{ ...created, chain: chainState }],
+            count: 1,
+          },
+          { status: 201 }
+        );
+      }
 
       // Варіант А: створюємо 1 спільну картку, щоб не було дублів на дошці
       const [created] = await db.createTasks([

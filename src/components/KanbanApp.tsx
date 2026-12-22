@@ -527,10 +527,17 @@ export function KanbanApp() {
     });
     if (res.ok) {
       const data = await res.json();
-      setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
-      if (newStatus === "in_progress") showToast("Переведено у «В роботі»");
-      else if (newStatus === "done") showToast("Задачу виконано!");
-      else showToast("Повернуто у «Виконати»");
+      if (data.chainForwarded) {
+        showToast(
+          `Етап виконано! Передано: ${data.nextAssigneeName || "наступному"}`
+        );
+        fetchData(false);
+      } else {
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
+        if (newStatus === "in_progress") showToast("Переведено у «В роботі»");
+        else if (newStatus === "done") showToast("Задачу виконано!");
+        else showToast("Повернуто у «Виконати»");
+      }
     } else {
       fetchData(false);
     }

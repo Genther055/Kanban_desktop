@@ -160,6 +160,11 @@ export function TaskCard({
               ТЕРМІНОВО
             </span>
           )}
+          {task.chain && task.chain.steps.length > 0 && (
+            <span className="inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800">
+              Крок {Math.min(task.chain.current_index + 1, task.chain.steps.length)}/{task.chain.steps.length}
+            </span>
+          )}
           {isPaused && (
             <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-lg bg-amber-400 text-amber-950">
               <Pause className="w-3 h-3 fill-current" />

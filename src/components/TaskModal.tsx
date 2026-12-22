@@ -111,6 +111,9 @@ export function TaskModal({
         ? []
         : [currentUser.id]
   );
+  const [assignmentMode, setAssignmentMode] = useState<"shared" | "chain">(
+    "shared"
+  );
   const [assigneeSearch, setAssigneeSearch] = useState("");
   const [assigneeDeptFilter, setAssigneeDeptFilter] = useState<string>("all");
   const [department, setDepartment] = useState<DepartmentId>(
@@ -343,7 +346,12 @@ export function TaskModal({
           description: finalDesc,
           department,
           assigned_to: targetIds[0],
-          ...(mode !== "edit" ? { assigned_to_ids: targetIds } : {}),
+          ...(mode !== "edit"
+            ? {
+                assigned_to_ids: targetIds,
+                assignment_mode: targetIds.length > 1 ? assignmentMode : "shared",
+              }
+            : {}),
           priority,
           due_at: dueAtInput ? new Date(dueAtInput).toISOString() : null,
           ...(mode === "edit" ? { status } : {}),
@@ -554,6 +562,44 @@ export function TaskModal({
               <div className="p-3 rounded-xl bg-indigo-50/80 border border-indigo-200/70 text-xs text-indigo-900 flex items-center gap-2 font-medium">
                 <CalendarClock className="w-4 h-4 text-indigo-600 shrink-0" />
                 Дедлайн: {formatFullDateTime(task.due_at)}
+              </div>
+            )}
+
+            {task.chain && task.chain.steps.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200/80 space-y-2">
+                <div className="text-xs font-bold text-indigo-950">
+                  Ланцюжок виконання ({task.chain.steps.filter((s) => s.status === "done").length}/{task.chain.steps.length} готово)
+                </div>
+                <div className="space-y-1.5">
+                  {task.chain.steps.map((step, idx) => (
+                    <div
+                      key={`${step.user_id}-${idx}`}
+                      className={`flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${
+                        step.status === "done"
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                          : step.status === "active"
+                            ? "bg-white border-blue-300 text-blue-950 font-semibold"
+                            : "bg-white/60 border-slate-200 text-slate-500"
+                      }`}
+                    >
+                      <span className="truncate">
+                        {step.status === "done"
+                          ? "✅"
+                          : step.status === "active"
+                            ? "🔵"
+                            : "⏳"}{" "}
+                        {idx + 1}. {step.user_name}
+                      </span>
+                      <span className="text-[11px] shrink-0">
+                        {step.status === "done" && step.completed_at
+                          ? formatFullDateTime(step.completed_at).slice(-5)
+                          : step.status === "active"
+                            ? "зараз тут"
+                            : "очікує"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -964,7 +1010,7 @@ export function TaskModal({
                 {/* Selected chips */}
                 {selectedAssignees.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
-                    {selectedAssignees.map((uid) => {
+                    {selectedAssignees.map((uid, idx) => {
                       const u = activeUsers.find((item) => item.id === uid);
                       if (!u) return null;
                       return (
@@ -974,6 +1020,10 @@ export function TaskModal({
                           onClick={() => toggleAssignee(uid)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition"
                         >
+                          {assignmentMode === "chain" &&
+                            selectedAssignees.length > 1 && (
+                              <span className="font-bold">{idx + 1}.</span>
+                            )}
                           <span>
                             {u.full_name}
                             {u.id === currentUser.id ? " (Ви)" : ""}
@@ -982,6 +1032,40 @@ export function TaskModal({
                         </button>
                       );
                     })}
+                  </div>
+                )}
+
+                {selectedAssignees.length > 1 && (
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setAssignmentMode("shared")}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        assignmentMode === "shared"
+                          ? "bg-zinc-900 text-white"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      Разом (спільна)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAssignmentMode("chain")}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        assignmentMode === "chain"
+                          ? "bg-indigo-600 text-white"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      По черзі (1→2→3)
+                    </button>
+                  </div>
+                )}
+
+                {assignmentMode === "chain" && selectedAssignees.length > 1 && (
+                  <div className="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-2.5 py-1.5">
+                    Задача піде по черзі: щойно <b>1-й</b> натисне «Готово», вона
+                    автоматично перейде до <b>2-го</b> (+ Push), і так далі.
                   </div>
                 )}
 

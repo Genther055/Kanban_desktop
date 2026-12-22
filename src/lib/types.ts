@@ -173,6 +173,20 @@ export interface TaskPauseState {
   last_resumed_at?: string | null;
 }
 
+export interface TaskChainStep {
+  user_id: string;
+  user_name: string;
+  department: DepartmentId;
+  status: "pending" | "active" | "done";
+  started_at?: string | null;
+  completed_at?: string | null;
+}
+
+export interface TaskChainState {
+  steps: TaskChainStep[];
+  current_index: number;
+}
+
 export interface TaskRecord {
   id: string;
   title: string;
@@ -202,6 +216,7 @@ export interface TaskWithUsers extends TaskRecord {
   assignee_department: DepartmentId;
   assignee_ids?: string[];
   assignee_names?: string[];
+  chain?: TaskChainState | null;
 }
 
 export interface NotificationRecord {

@@ -292,6 +292,91 @@ export async function PATCH(
           }
         }
       } else if (body.status === "done") {
+        // Якщо задача є ланцюжком (1 → 2 → 3...) — автоматично передаємо наступному!
+        const chainMap = await db.getChainStatesMap().catch(() => null);
+        const chain = chainMap?.get(id);
+        if (chain && chain.current_index < chain.steps.length) {
+          const curStep = chain.steps[chain.current_index];
+          const updatedSteps = chain.steps.map((s, idx) =>
+            idx === chain.current_index
+              ? {
+                  ...s,
+                  status: "done" as const,
+                  started_at: s.started_at || existing.started_at || now,
+                  completed_at: now,
+                }
+              : s
+          );
+
+          const nextIdx = chain.current_index + 1;
+          if (nextIdx < updatedSteps.length) {
+            updatedSteps[nextIdx] = {
+              ...updatedSteps[nextIdx],
+              status: "active" as const,
+              started_at: null,
+              completed_at: null,
+            };
+            const nextStep = updatedSteps[nextIdx];
+            const nextChain = { steps: updatedSteps, current_index: nextIdx };
+
+            await db.saveTaskChainState(
+              id,
+              nextStep.department,
+              { id: current.id, full_name: current.full_name },
+              nextChain
+            );
+
+            const forwarded = await db.updateTask(id, {
+              status: "todo",
+              assigned_to: nextStep.user_id,
+              department: nextStep.department,
+              started_at: null,
+              completed_at: null,
+              seen_at: null,
+            });
+
+            await db.createActivityLog({
+              action: "moved",
+              task_id: id,
+              task_title: existing.title,
+              department: nextStep.department,
+              actor_id: current.id,
+              actor_name: current.full_name,
+              details: `Крок ${chain.current_index + 1} (${curStep.user_name}) виконано → передано: ${nextStep.user_name}`,
+            });
+
+            if (nextStep.user_id !== current.id) {
+              await notifyTaskAssigned({
+                recipientUserId: nextStep.user_id,
+                senderName: current.full_name,
+                senderDepartment: current.department,
+                taskId: id,
+                taskTitle: `${nextIdx + 1}/${updatedSteps.length}: ${existing.title}`,
+                taskDepartment: nextStep.department,
+                isUrgent: existing.priority === "urgent",
+              });
+            }
+
+            return NextResponse.json({
+              task: forwarded ? { ...forwarded, chain: nextChain } : null,
+              chainForwarded: true,
+              nextAssigneeName: nextStep.user_name,
+            });
+          } else {
+            // Останній крок ланцюжка — завершуємо всю задачу!
+            const finalChain = {
+              steps: updatedSteps,
+              current_index: updatedSteps.length,
+            };
+            await db.saveTaskChainState(
+              id,
+              existing.department,
+              { id: current.id, full_name: current.full_name },
+              finalChain
+            );
+          }
+        }
+
         if (!existing.started_at) {
           updates.started_at = now;
         }
