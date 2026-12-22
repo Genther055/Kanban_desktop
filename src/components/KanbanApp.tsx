@@ -112,6 +112,7 @@ export function KanbanApp() {
   const [dateFilter, setDateFilter] = useState<"all" | "today">("all");
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
   const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
 
   // Effortless inline Quick Add
@@ -1335,7 +1336,14 @@ export function KanbanApp() {
                   <input
                     type="text"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onFocus={() => setSearchDropdownOpen(true)}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setSearchDropdownOpen(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setSearchDropdownOpen(false);
+                    }}
                     placeholder="Пошук задач..."
                     autoFocus
                     className="w-32 sm:w-48 bg-transparent text-xs text-zinc-900 focus:outline-none"
@@ -1344,6 +1352,7 @@ export function KanbanApp() {
                     type="button"
                     onClick={() => {
                       setSearch("");
+                      setSearchDropdownOpen(false);
                       setShowSearch(false);
                     }}
                     className="text-zinc-400 hover:text-zinc-700 ml-1"
@@ -1352,8 +1361,21 @@ export function KanbanApp() {
                   </button>
                 </div>
 
-                {search.trim().length > 0 && (
-                  <div className="absolute right-0 mt-1.5 w-[calc(100vw-24px)] max-w-sm rounded-2xl bg-white border border-zinc-200 shadow-xl z-40 max-h-72 overflow-y-auto divide-y divide-zinc-100">
+                {search.trim().length > 0 && searchDropdownOpen && (
+                  <div className="absolute right-0 mt-1.5 w-[calc(100vw-24px)] max-w-sm rounded-2xl bg-white border border-zinc-200 shadow-xl z-40 overflow-hidden">
+                    <div className="flex items-center justify-between px-3.5 py-2 bg-zinc-50 border-b border-zinc-200">
+                      <span className="text-[11px] font-medium text-zinc-500">
+                        Знайдено: {searchDropdownResults.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSearchDropdownOpen(false)}
+                        className="text-[11px] font-semibold text-blue-700 hover:text-blue-900"
+                      >
+                        Приховати
+                      </button>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto divide-y divide-zinc-100">
                     {searchDropdownResults.length === 0 ? (
                       <div className="p-3.5 text-xs text-zinc-400 text-center">
                         Нічого не знайдено за «{search}»
@@ -1405,6 +1427,7 @@ export function KanbanApp() {
                         );
                       })
                     )}
+                    </div>
                   </div>
                 )}
               </div>
