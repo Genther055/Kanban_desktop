@@ -1,0 +1,1232 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ClipboardList,
+  Clock,
+  Download,
+  Factory,
+  FileSpreadsheet,
+  Loader2,
+  LogIn,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Settings,
+  Trash2,
+  UserCheck,
+} from "lucide-react";
+import {
+  ORDER_STATUS_META,
+  OrderStatus,
+  ProductionState,
+} from "@/lib/production-types";
+
+interface EmployeeOption {
+  id: string;
+  full_name: string;
+  department: string;
+  username: string;
+}
+
+type TabKey = "cabinet" | "orders" | "shifts" | "stats" | "settings";
+
+function minutesBetween(start: string, finish: string | null): number {
+  const [sh, sm] = start.split(":").map(Number);
+  if (!Number.isFinite(sh) || !Number.isFinite(sm)) return 0;
+  let endMin = sh * 60 + sm;
+  if (finish) {
+    const [fh, fm] = finish.split(":").map(Number);
+    if (Number.isFinite(fh) && Number.isFinite(fm)) endMin = fh * 60 + fm;
+  } else {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("uk-UA", {
+      timeZone: "Europe/Kyiv",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    })
+      .format(now)
+      .split(":")
+      .map(Number);
+    if (parts.length === 2) endMin = parts[0] * 60 + parts[1];
+  }
+  return Math.max(0, endMin - (sh * 60 + sm));
+}
+
+function formatHours(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h} г ${m} хв`;
+}
+
+export function ProductionApp({ currentUserName }: { currentUserName: string }) {
+  const [tab, setTab] = useState<TabKey>("cabinet");
+  const [state, setState] = useState<ProductionState | null>(null);
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string>("");
+  const [actingUserId, setActingUserId] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Inputs for Cabinet (log_work)
+  const [qtyInputs, setQtyInputs] = useState<Record<string, string>>({});
+
+  // Inputs for New Order
+  const [showOrderForm, setShowOrderForm] = useState(false);
+  const [newOrderName, setNewOrderName] = useState("");
+  const [newOrderCustomer, setNewOrderCustomer] = useState("");
+  const [newOrderProduct, setNewOrderProduct] = useState("");
+  const [newOrderAmount, setNewOrderAmount] = useState("100");
+  const [newOrderStart, setNewOrderStart] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [newOrderFinish, setNewOrderFinish] = useState(() =>
+    new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  );
+  const [newOrderItems, setNewOrderItems] = useState<
+    Array<{ service_id: string; amount: string }>
+  >([]);
+
+  // Inputs for Stats filter
+  const [statsFrom, setStatsFrom] = useState(() => {
+    const d = new Date();
+    d.setDate(1);
+    return d.toISOString().slice(0, 10);
+  });
+  const [statsTo, setStatsTo] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+
+  // Inputs for Settings
+  const [newCatName, setNewCatName] = useState("");
+  const [newSrvName, setNewSrvName] = useState("");
+  const [newSrvCat, setNewSrvCat] = useState("");
+  const [newSrvPrice, setNewSrvPrice] = useState("1");
+  const [newSrvAmount, setNewSrvAmount] = useState("1");
+
+  const showMsg = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/production", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Помилка завантаження");
+      setState(data.state);
+      setEmployees(data.employees || []);
+      setCurrentUserId(data.currentUserId || "");
+      setActingUserId((prev) => prev || data.currentUserId || "");
+      if (data.state?.categories?.[0]?.id) {
+        setNewSrvCat((prev) => prev || data.state.categories[0].id);
+      }
+      if (data.state?.services?.[0]?.id) {
+        setNewOrderItems((prev) =>
+          prev.length > 0
+            ? prev
+            : [{ service_id: data.state.services[0].id, amount: "100" }]
+        );
+      }
+    } catch (e) {
+      showMsg(e instanceof Error ? e.message : "Помилка");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const sendAction = async (payload: Record<string, unknown>, successMsg?: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/production", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showMsg(data.error || "Помилка");
+        return false;
+      }
+      setState(data.state);
+      if (successMsg) showMsg(successMsg);
+      return true;
+    } catch {
+      showMsg("Помилка мережі");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const actingEmployee = useMemo(
+    () =>
+      employees.find((e) => e.id === actingUserId) || {
+        id: currentUserId,
+        full_name: currentUserName,
+        department: "managers",
+        username: "it_dev",
+      },
+    [employees, actingUserId, currentUserId, currentUserName]
+  );
+
+  const doneByOrderItem = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!state) return map;
+    for (const s of state.statistics) {
+      const key = `${s.order_id}::${s.order_item_id}`;
+      map.set(key, (map.get(key) || 0) + s.amount);
+    }
+    return map;
+  }, [state]);
+
+  const serviceCategoryMap = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!state) return map;
+    for (const s of state.services) map.set(s.id, s.category_id);
+    return map;
+  }, [state]);
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  const todayEarnedForActing = useMemo(() => {
+    if (!state) return 0;
+    return state.statistics
+      .filter(
+        (s) =>
+          (s.user_id === actingEmployee.id ||
+            (actingEmployee.username === "it_dev" && s.user_id === "demo")) &&
+          s.date.slice(0, 10) === todayStr
+      )
+      .reduce((acc, s) => acc + s.price, 0);
+  }, [state, actingEmployee, todayStr]);
+
+  const actingCategories = useMemo(() => {
+    if (!state) return [];
+    return state.employee_categories[actingEmployee.id] ?? [];
+  }, [state, actingEmployee.id]);
+
+  const activeShiftForActing = useMemo(() => {
+    if (!state) return null;
+    return (
+      state.durations.find(
+        (d) =>
+          d.user_id === actingEmployee.id &&
+          d.date === todayStr &&
+          !d.time_finish
+      ) || null
+    );
+  }, [state, actingEmployee.id, todayStr]);
+
+  // Statistics summary
+  const statsSummary = useMemo(() => {
+    if (!state) return [];
+    const byUser = new Map<
+      string,
+      { name: string; earned: number; qty: number; minutes: number }
+    >();
+
+    for (const s of state.statistics) {
+      const d = s.date.slice(0, 10);
+      if (d < statsFrom || d > statsTo) continue;
+      const cur = byUser.get(s.user_name) || {
+        name: s.user_name,
+        earned: 0,
+        qty: 0,
+        minutes: 0,
+      };
+      cur.earned += s.price;
+      cur.qty += s.amount;
+      byUser.set(s.user_name, cur);
+    }
+
+    for (const sh of state.durations) {
+      if (sh.date < statsFrom || sh.date > statsTo) continue;
+      const cur = byUser.get(sh.user_name) || {
+        name: sh.user_name,
+        earned: 0,
+        qty: 0,
+        minutes: 0,
+      };
+      cur.minutes += minutesBetween(sh.time_start, sh.time_finish);
+      byUser.set(sh.user_name, cur);
+    }
+
+    return Array.from(byUser.values()).sort((a, b) => b.earned - a.earned);
+  }, [state, statsFrom, statsTo]);
+
+  const exportCsv = () => {
+    const header = ["Працівник", "Кількість (шт)", "Сума (грн)", "Години", "грн/год"];
+    const rows = statsSummary.map((r) => {
+      const hours = r.minutes / 60;
+      const rate = hours > 0 ? r.earned / hours : 0;
+      return [
+        `"${r.name.replace(/"/g, '""')}"`,
+        String(r.qty),
+        r.earned.toFixed(2).replace(".", ","),
+        hours.toFixed(2).replace(".", ","),
+        rate.toFixed(2).replace(".", ","),
+      ].join(";");
+    });
+    const csv = "\uFEFF" + [header.join(";"), ...rows].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ВИРОБІТОК_${statsFrom}_${statsTo}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (loading || !state) {
+    return (
+      <main className="min-h-screen bg-[#f4f5f7] flex items-center justify-center p-6">
+        <div className="flex items-center gap-2 text-zinc-600 text-sm">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          Завантаження модуля «Виробництво»...
+        </div>
+      </main>
+    );
+  }
+
+  const tabs: Array<{ id: TabKey; label: string; icon: React.ElementType }> = [
+    { id: "cabinet", label: "Кабінет працівника", icon: UserCheck },
+    { id: "orders", label: "Наряди / Замовлення", icon: ClipboardList },
+    { id: "shifts", label: "Табель (Прихід/Ухід)", icon: Clock },
+    { id: "stats", label: "Статистика + Excel", icon: FileSpreadsheet },
+    { id: "settings", label: "Довідники", icon: Settings },
+  ];
+
+  return (
+    <main className="min-h-screen bg-[#f4f5f7] p-3 sm:p-6">
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-zinc-900 text-white px-4 py-2.5 rounded-xl text-sm shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      <div className="max-w-6xl mx-auto space-y-4">
+        {/* Header */}
+        <header className="bg-white rounded-2xl border border-zinc-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center justify-center shrink-0">
+              <Factory className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold text-zinc-900 leading-tight">
+                Виробництво — логіка старого проєкту (прев&apos;ю)
+              </h1>
+              <p className="text-xs text-zinc-500">
+                Видно лише <strong className="text-zinc-700">ІТ розробнику</strong> · Окреме сховище, живий Канбан не зачеплено
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (confirm("Скинути тестові дані до початкових прикладів?")) {
+                  sendAction({ action: "reset_demo" }, "Демо-дані скинуто");
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-50 text-xs font-medium"
+              title="Скинути до початкових тестових прикладів"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Скинути демо
+            </button>
+
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 text-xs font-medium"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              До Канбану
+            </Link>
+          </div>
+        </header>
+
+        {/* Acting Employee Bar (to test how legacy cabinet works for anyone) */}
+        <div className="bg-white rounded-2xl border border-zinc-200 p-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-semibold text-zinc-500">
+              Перегляд від імені:
+            </span>
+            <select
+              value={actingEmployee.id}
+              onChange={(e) => setActingUserId(e.target.value)}
+              className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-medium text-zinc-800"
+            >
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.full_name}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-zinc-500">
+              (категорій:{" "}
+              <strong className="text-zinc-800">{actingCategories.length}</strong>)
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {activeShiftForActing ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  sendAction(
+                    {
+                      action: "clock_out",
+                      user_id: actingEmployee.id,
+                      user_name: actingEmployee.full_name,
+                    },
+                    `Зміну завершено (${actingEmployee.full_name})`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-semibold"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Завершити зміну (з {activeShiftForActing.time_start})
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  sendAction(
+                    {
+                      action: "clock_in",
+                      user_id: actingEmployee.id,
+                      user_name: actingEmployee.full_name,
+                    },
+                    `Зміну розпочато (${actingEmployee.full_name})`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                Почати зміну (Прихід)
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <nav className="flex gap-2 overflow-x-auto pb-1">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
+                  active
+                    ? "bg-zinc-900 text-white border-zinc-900"
+                    : "bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* === TAB 1: EMPLOYEE CABINET === */}
+        {tab === "cabinet" && (
+          <section className="space-y-4">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-emerald-700 uppercase">
+                  Зароблено сьогодні ({actingEmployee.full_name})
+                </p>
+                <p className="text-2xl font-bold text-emerald-900">
+                  {todayEarnedForActing.toFixed(2)} ₴
+                </p>
+              </div>
+              <p className="text-xs text-emerald-800 max-w-md">
+                Логіка старого проєкту: працівник бачить <strong>лише активні наряди</strong> з операціями своїх категорій. Ввів штуки → перевірився залишок → статус замовлення оновився автоматично.
+              </p>
+            </div>
+
+            {actingCategories.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-zinc-200 p-6 text-center text-sm text-zinc-600">
+                Для <strong>{actingEmployee.full_name}</strong> ще не призначено жодної категорії робіт.
+                Перейди у вкладку <strong>«Довідники»</strong> і постав галочки.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {state.orders
+                  .filter(
+                    (o) =>
+                      o.status !== "completed" &&
+                      o.status !== "cancelled" &&
+                      o.items.some((item) =>
+                        actingCategories.includes(
+                          serviceCategoryMap.get(item.service_id) || ""
+                        )
+                      )
+                  )
+                  .map((order) => {
+                    const meta = ORDER_STATUS_META[order.status];
+                    const visibleItems = order.items.filter((item) =>
+                      actingCategories.includes(
+                        serviceCategoryMap.get(item.service_id) || ""
+                      )
+                    );
+                    return (
+                      <div
+                        key={order.id}
+                        className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-sm space-y-3"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-zinc-900">
+                                {order.name}
+                              </span>
+                              <span
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${meta.bg} ${meta.text} ${meta.border}`}
+                              >
+                                {meta.label}
+                              </span>
+                            </div>
+                            <p className="text-sm text-zinc-800 mt-0.5">
+                              {order.product}
+                            </p>
+                            <p className="text-xs text-zinc-500">
+                              Замовник: {order.customer} · Тираж: {order.amount} · Дедлайн: {order.date_finish}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="divide-y divide-zinc-100 border-t border-zinc-100 pt-2">
+                          {visibleItems.map((item) => {
+                            const done =
+                              doneByOrderItem.get(`${order.id}::${item.id}`) || 0;
+                            const rem = Math.max(0, item.amount - done);
+                            const pct =
+                              item.amount > 0
+                                ? Math.min(100, Math.round((done / item.amount) * 100))
+                                : 0;
+                            const inputKey = `${order.id}::${item.id}`;
+                            return (
+                              <div
+                                key={item.id}
+                                className="py-3 flex flex-wrap items-center justify-between gap-3"
+                              >
+                                <div className="min-w-[200px] flex-1 space-y-1">
+                                  <div className="text-sm font-semibold text-zinc-900">
+                                    {item.service_name}
+                                  </div>
+                                  <div className="text-xs text-zinc-500">
+                                    Ціна: {item.price.toFixed(2)} ₴/шт · Зроблено:{" "}
+                                    <strong className="text-zinc-800">{done}</strong> з{" "}
+                                    {item.amount} · Залишок:{" "}
+                                    <strong className={rem === 0 ? "text-emerald-700" : "text-amber-700"}>
+                                      {rem}
+                                    </strong>
+                                  </div>
+                                  <div className="w-full max-w-xs h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full bg-emerald-500"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+
+                                {rem > 0 ? (
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={rem}
+                                      placeholder={`1..${rem}`}
+                                      value={qtyInputs[inputKey] || ""}
+                                      onChange={(e) =>
+                                        setQtyInputs((prev) => ({
+                                          ...prev,
+                                          [inputKey]: e.target.value,
+                                        }))
+                                      }
+                                      className="w-24 px-2.5 py-1.5 rounded-xl border border-zinc-300 text-sm"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={async () => {
+                                        const val = Number(qtyInputs[inputKey]);
+                                        const ok = await sendAction(
+                                          {
+                                            action: "log_work",
+                                            order_id: order.id,
+                                            order_item_id: item.id,
+                                            amount: val,
+                                            user_id: actingEmployee.id,
+                                            user_name: actingEmployee.full_name,
+                                          },
+                                          `Зараховано ${val} шт`
+                                        );
+                                        if (ok) {
+                                          setQtyInputs((prev) => ({
+                                            ...prev,
+                                            [inputKey]: "",
+                                          }));
+                                        }
+                                      }}
+                                      className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold"
+                                    >
+                                      Записати
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                                    ✓ Виконано
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* === TAB 2: ORDERS === */}
+        {tab === "orders" && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-800">
+                Усі наряди / замовлення ({state.orders.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowOrderForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 text-xs font-semibold"
+              >
+                <Plus className="w-4 h-4" />
+                Новий наряд
+              </button>
+            </div>
+
+            {showOrderForm && (
+              <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3 shadow-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    placeholder="Номер наряду (напр. № 24-103)"
+                    value={newOrderName}
+                    onChange={(e) => setNewOrderName(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-zinc-200 text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Замовник"
+                    value={newOrderCustomer}
+                    onChange={(e) => setNewOrderCustomer(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-zinc-200 text-sm"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Тираж"
+                    value={newOrderAmount}
+                    onChange={(e) => setNewOrderAmount(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-zinc-200 text-sm"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Назва продукції / опис"
+                  value={newOrderProduct}
+                  onChange={(e) => setNewOrderProduct(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs text-zinc-500">
+                    Старт
+                    <input
+                      type="date"
+                      value={newOrderStart}
+                      onChange={(e) => setNewOrderStart(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                    />
+                  </label>
+                  <label className="text-xs text-zinc-500">
+                    Дедлайн
+                    <input
+                      type="date"
+                      value={newOrderFinish}
+                      onChange={(e) => setNewOrderFinish(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-2 border-t border-zinc-100 pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-zinc-700">
+                      Операції в наряді:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewOrderItems((prev) => [
+                          ...prev,
+                          {
+                            service_id: state.services[0]?.id || "",
+                            amount: newOrderAmount || "100",
+                          },
+                        ])
+                      }
+                      className="text-xs font-semibold text-indigo-700 hover:underline"
+                    >
+                      + Додати операцію
+                    </button>
+                  </div>
+                  {newOrderItems.map((row, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <select
+                        value={row.service_id}
+                        onChange={(e) => {
+                          const copy = [...newOrderItems];
+                          copy[idx] = { ...copy[idx], service_id: e.target.value };
+                          setNewOrderItems(copy);
+                        }}
+                        className="flex-1 px-2.5 py-1.5 rounded-xl border border-zinc-200 text-sm"
+                      >
+                        {state.services.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({s.price} ₴ / {s.amount})
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        value={row.amount}
+                        onChange={(e) => {
+                          const copy = [...newOrderItems];
+                          copy[idx] = { ...copy[idx], amount: e.target.value };
+                          setNewOrderItems(copy);
+                        }}
+                        className="w-24 px-2.5 py-1.5 rounded-xl border border-zinc-200 text-sm"
+                        placeholder="К-сть"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewOrderItems((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1.5 text-zinc-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowOrderForm(false)}
+                    className="px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-medium"
+                  >
+                    Скасувати
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      const ok = await sendAction(
+                        {
+                          action: "create_order",
+                          name: newOrderName,
+                          customer: newOrderCustomer,
+                          product: newOrderProduct,
+                          amount: Number(newOrderAmount),
+                          date_start: newOrderStart,
+                          date_finish: newOrderFinish,
+                          items: newOrderItems.map((i) => ({
+                            service_id: i.service_id,
+                            amount: Number(i.amount),
+                          })),
+                        },
+                        "Наряд створено"
+                      );
+                      if (ok) {
+                        setShowOrderForm(false);
+                        setNewOrderName("");
+                        setNewOrderCustomer("");
+                        setNewOrderProduct("");
+                      }
+                    }}
+                    className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold"
+                  >
+                    Зберегти наряд
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {state.orders.map((order) => {
+                const totalPlan = order.items.reduce((a, i) => a + i.amount, 0);
+                const totalDone = order.items.reduce(
+                  (a, i) => a + (doneByOrderItem.get(`${order.id}::${i.id}`) || 0),
+                  0
+                );
+                const pct =
+                  totalPlan > 0 ? Math.min(100, Math.round((totalDone / totalPlan) * 100)) : 0;
+                return (
+                  <div
+                    key={order.id}
+                    className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-2 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-zinc-900 mr-2">
+                          {order.name}
+                        </span>
+                        <span className="text-sm text-zinc-700">
+                          {order.product}
+                        </span>
+                        <p className="text-xs text-zinc-500">
+                          Замовник: {order.customer} · Тираж: {order.amount} · {order.date_start} → {order.date_finish}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={order.status}
+                          onChange={(e) =>
+                            sendAction(
+                              {
+                                action: "update_order_status",
+                                order_id: order.id,
+                                status: e.target.value as OrderStatus,
+                              },
+                              "Статус оновлено"
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-xl border border-zinc-200 text-xs font-semibold bg-zinc-50"
+                        >
+                          {Object.entries(ORDER_STATUS_META).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm(`Видалити наряд ${order.name}?`)) {
+                              sendAction(
+                                { action: "delete_order", order_id: order.id },
+                                "Наряд видалено"
+                              );
+                            }
+                          }}
+                          className="p-1.5 text-zinc-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs text-zinc-600">
+                      <div className="flex-1 h-2 bg-zinc-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-indigo-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="font-semibold">{pct}%</span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {order.items.map((item) => {
+                        const done = doneByOrderItem.get(`${order.id}::${item.id}`) || 0;
+                        return (
+                          <span
+                            key={item.id}
+                            className="text-xs px-2.5 py-1 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-700"
+                          >
+                            {item.service_name}: <strong>{done}</strong>/{item.amount}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* === TAB 3: SHIFTS === */}
+        {tab === "shifts" && (
+          <section className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-sm space-y-3">
+            <h2 className="text-sm font-bold text-zinc-900">
+              Історія змін (Прихід / Ухід)
+            </h2>
+            {state.durations.length === 0 ? (
+              <p className="text-sm text-zinc-500">
+                Поки що немає записів. Натисни «Почати зміну (Прихід)» зверху, щоб протестувати.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-zinc-500 border-b border-zinc-200">
+                    <tr>
+                      <th className="py-2 pr-3">Дата</th>
+                      <th className="py-2 pr-3">Працівник</th>
+                      <th className="py-2 pr-3">Прихід</th>
+                      <th className="py-2 pr-3">Ухід</th>
+                      <th className="py-2">Тривалість</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100">
+                    {state.durations.map((d) => (
+                      <tr key={d.id}>
+                        <td className="py-2 pr-3">{d.date}</td>
+                        <td className="py-2 pr-3 font-medium">{d.user_name}</td>
+                        <td className="py-2 pr-3 text-emerald-700 font-semibold">
+                          {d.time_start}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {d.time_finish ? (
+                            <span className="text-rose-700 font-semibold">
+                              {d.time_finish}
+                            </span>
+                          ) : (
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                              на зміні
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 font-medium">
+                          {formatHours(minutesBetween(d.time_start, d.time_finish))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* === TAB 4: STATS + EXCEL === */}
+        {tab === "stats" && (
+          <section className="space-y-4">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-wrap items-end justify-between gap-3 shadow-sm">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="text-xs text-zinc-500">
+                  З дати
+                  <input
+                    type="date"
+                    value={statsFrom}
+                    onChange={(e) => setStatsFrom(e.target.value)}
+                    className="mt-1 block px-3 py-1.5 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                  />
+                </label>
+                <label className="text-xs text-zinc-500">
+                  По дату
+                  <input
+                    type="date"
+                    value={statsTo}
+                    onChange={(e) => setStatsTo(e.target.value)}
+                    className="mt-1 block px-3 py-1.5 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold"
+              >
+                <Download className="w-4 h-4" />
+                Завантажити Excel (CSV)
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-sm overflow-x-auto">
+              <h2 className="text-sm font-bold text-zinc-900 mb-3">
+                Зведена таблиця (Сума / Години / ₴ за годину)
+              </h2>
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs text-zinc-500 border-b border-zinc-200">
+                  <tr>
+                    <th className="py-2 pr-3">Працівник</th>
+                    <th className="py-2 pr-3">Штук</th>
+                    <th className="py-2 pr-3">Сума (₴)</th>
+                    <th className="py-2 pr-3">Години</th>
+                    <th className="py-2">₴ / год</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {statsSummary.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-4 text-zinc-500 text-center">
+                        За обраний період даних немає
+                      </td>
+                    </tr>
+                  ) : (
+                    statsSummary.map((r) => {
+                      const hours = r.minutes / 60;
+                      const rate = hours > 0 ? r.earned / hours : 0;
+                      return (
+                        <tr key={r.name}>
+                          <td className="py-2 pr-3 font-medium">{r.name}</td>
+                          <td className="py-2 pr-3">{r.qty}</td>
+                          <td className="py-2 pr-3 font-bold text-emerald-700">
+                            {r.earned.toFixed(2)}
+                          </td>
+                          <td className="py-2 pr-3">{formatHours(r.minutes)}</td>
+                          <td className="py-2 font-semibold">
+                            {hours > 0 ? rate.toFixed(2) : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-sm overflow-x-auto">
+              <h2 className="text-sm font-bold text-zinc-900 mb-3">
+                Останні внесення виробітку (лог)
+              </h2>
+              <div className="space-y-2 text-xs">
+                {state.logs.slice(0, 20).map((lg) => (
+                  <div
+                    key={lg.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-zinc-100 last:border-0"
+                  >
+                    <span>
+                      <strong>{lg.user_name}</strong> · {lg.order_name} ·{" "}
+                      {lg.service_name}
+                    </span>
+                    <span className="font-semibold text-zinc-800">
+                      +{lg.amount_added} шт ({lg.price_earned.toFixed(2)} ₴)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* === TAB 5: SETTINGS (ADMIN DICTIONARIES) === */}
+        {tab === "settings" && (
+          <section className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Categories */}
+              <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3 shadow-sm">
+                <h2 className="text-sm font-bold text-zinc-900">
+                  Категорії робіт
+                </h2>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Нова категорія..."
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-zinc-200 text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      const ok = await sendAction(
+                        { action: "save_category", name: newCatName },
+                        "Категорію додано"
+                      );
+                      if (ok) setNewCatName("");
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold"
+                  >
+                    Додати
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {state.categories.map((c) => (
+                    <span
+                      key={c.id}
+                      className="text-xs px-2.5 py-1 rounded-full bg-zinc-100 border border-zinc-200 font-medium text-zinc-700"
+                    >
+                      {c.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Services */}
+              <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3 shadow-sm">
+                <h2 className="text-sm font-bold text-zinc-900">
+                  Нова операція / послуга
+                </h2>
+                <input
+                  type="text"
+                  placeholder="Назва операції"
+                  value={newSrvName}
+                  onChange={(e) => setNewSrvName(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 text-sm"
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    value={newSrvCat}
+                    onChange={(e) => setNewSrvCat(e.target.value)}
+                    className="px-2 py-1.5 rounded-xl border border-zinc-200 text-xs"
+                  >
+                    {state.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="Ціна ₴"
+                    value={newSrvPrice}
+                    onChange={(e) => setNewSrvPrice(e.target.value)}
+                    className="px-2 py-1.5 rounded-xl border border-zinc-200 text-xs"
+                  />
+                  <input
+                    type="number"
+                    placeholder="За шт"
+                    value={newSrvAmount}
+                    onChange={(e) => setNewSrvAmount(e.target.value)}
+                    className="px-2 py-1.5 rounded-xl border border-zinc-200 text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    const ok = await sendAction(
+                      {
+                        action: "save_service",
+                        name: newSrvName,
+                        category_id: newSrvCat,
+                        price: Number(newSrvPrice),
+                        amount: Number(newSrvAmount),
+                      },
+                      "Операцію додано"
+                    );
+                    if (ok) setNewSrvName("");
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                >
+                  Додати операцію
+                </button>
+              </div>
+            </div>
+
+            {/* Services list */}
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-sm space-y-2">
+              <h2 className="text-sm font-bold text-zinc-900">
+                Список операцій ({state.services.length})
+              </h2>
+              <div className="divide-y divide-zinc-100 text-sm">
+                {state.services.map((s) => {
+                  const cat = state.categories.find((c) => c.id === s.category_id);
+                  return (
+                    <div
+                      key={s.id}
+                      className="py-2 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <span className="font-medium text-zinc-900">{s.name}</span>{" "}
+                        <span className="text-xs text-zinc-500">
+                          ({cat?.name || "—"}) · {s.price} ₴ / {s.amount} шт
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sendAction(
+                            { action: "delete_service", service_id: s.id },
+                            "Операцію видалено"
+                          )
+                        }
+                        className="p-1 text-zinc-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Employee -> Category mapping */}
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-sm space-y-3 overflow-x-auto">
+              <h2 className="text-sm font-bold text-zinc-900">
+                Прив&apos;язка працівників до категорій робіт
+              </h2>
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="border-b border-zinc-200 text-zinc-500">
+                    <th className="py-2 pr-3">Працівник</th>
+                    {state.categories.map((c) => (
+                      <th key={c.id} className="py-2 px-2 text-center">
+                        {c.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {employees.map((emp) => {
+                    const assigned = state.employee_categories[emp.id] || [];
+                    return (
+                      <tr key={emp.id}>
+                        <td className="py-2 pr-3 font-medium text-zinc-800 whitespace-nowrap">
+                          {emp.full_name}
+                        </td>
+                        {state.categories.map((c) => (
+                          <td key={c.id} className="py-2 px-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={assigned.includes(c.id)}
+                              onChange={() =>
+                                sendAction({
+                                  action: "toggle_employee_category",
+                                  user_id: emp.id,
+                                  category_id: c.id,
+                                })
+                              }
+                              className="w-4 h-4 accent-indigo-600 cursor-pointer"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
