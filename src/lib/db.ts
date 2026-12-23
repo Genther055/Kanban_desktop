@@ -465,6 +465,61 @@ async function ensureSupabaseSeeded(): Promise<void> {
         }
       }
     }
+
+    // Одноразове автододавання акаунту «ІТ розробник» (повні права адміна + прев'ю нових блоків)
+    const devSentinel = "__seed_it_dev_v1__";
+    const { count: devSentinelCount } = await supabase
+      .from("activity_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("task_title", devSentinel);
+    if ((devSentinelCount ?? 0) === 0) {
+      const itDev = SEED_EMPLOYEES.find((e) => e.username === "it_dev");
+      if (itDev) {
+        const { data: existingDev } = await supabase
+          .from("users")
+          .select("id")
+          .eq("username", itDev.username)
+          .maybeSingle();
+
+        let devId: string | undefined = existingDev?.id;
+
+        if (!existingDev) {
+          const { data: insertedDev, error: devErr } = await supabase
+            .from("users")
+            .upsert(
+              {
+                username: itDev.username,
+                password_hash: hashSeedPassword(itDev.pin_code),
+                pin_code: itDev.pin_code,
+                full_name: itDev.full_name,
+                department: itDev.department,
+                secondary_department: itDev.secondary_department ?? null,
+                role: itDev.role,
+                is_active: true,
+              },
+              { onConflict: "username", ignoreDuplicates: true }
+            )
+            .select("id")
+            .maybeSingle();
+          if (devErr) {
+            console.error("Auto-seed it_dev error:", devErr.message);
+          }
+          devId = insertedDev?.id;
+        }
+
+        if (devId) {
+          await supabase.from("activity_logs").insert({
+            action: "created",
+            task_id: null,
+            task_title: devSentinel,
+            department: itDev.department,
+            actor_id: devId,
+            actor_name: itDev.full_name,
+            details: "auto_seed",
+          });
+        }
+      }
+    }
   }
   supabaseSeedChecked = true;
 }

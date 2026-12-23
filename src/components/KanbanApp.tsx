@@ -30,6 +30,7 @@ import {
   MessageCircle,
   FileSpreadsheet,
   Inbox,
+  Factory,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -952,6 +953,19 @@ export function KanbanApp() {
             >
               <BarChart3 className="w-4 h-4" />
             </button>
+
+            {user.username === "it_dev" && (
+              <a
+                href="/production"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition shrink-0"
+                title="Відкрити новий блок «Виробництво» (прев'ю ІТ розробника)"
+              >
+                <Factory className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Виробництво</span>
+              </a>
+            )}
 
             {user.role === "admin" && (
               <button

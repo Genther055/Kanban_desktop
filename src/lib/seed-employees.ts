@@ -384,4 +384,14 @@ export const SEED_EMPLOYEES: SeedEmployee[] = [
     role: "employee",
     pin_code: "144",
   },
+  // === ІТ РОЗРОБНИК (тестовий адмін-акаунт для розробки нових блоків) ===
+  {
+    username: "it_dev",
+    full_name: "ІТ розробник",
+    position: "ІТ розробник",
+    department: "managers",
+    secondary_department: null,
+    role: "admin",
+    pin_code: "842719",
+  },
 ];
