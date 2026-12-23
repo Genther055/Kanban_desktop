@@ -506,6 +506,11 @@ export function KanbanApp() {
 
   // Move task status (optimistic update)
   async function handleMoveTask(taskId: string, newStatus: TaskStatus) {
+    const existingTask = tasks.find((t) => t.id === taskId);
+    // Якщо картку випадково потягнули й залишили в тій самій колонці — нічого не змінюємо
+    if (existingTask && existingTask.status === newStatus) {
+      return;
+    }
     const now = new Date().toISOString();
     setTasks((prev) =>
       prev.map((t) => {

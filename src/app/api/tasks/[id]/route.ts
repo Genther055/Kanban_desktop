@@ -509,7 +509,10 @@ export async function PATCH(
         if (!existing.seen_at && existing.assigned_to === current.id) {
           updates.seen_at = now;
         }
-        updates.completed_at = now;
+        // Не перезаписуємо час завершення, якщо картка вже була у «Готово»
+        if (existing.status !== "done" || !existing.completed_at) {
+          updates.completed_at = now;
+        }
       }
     }
 
