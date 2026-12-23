@@ -246,6 +246,43 @@ export function TaskModal({
     return depts.size > 1;
   }, [selectedAssignees, activeUsers]);
 
+  function removeAssigneeAt(idx: number) {
+    setSelectedAssignees((prev) => {
+      const next = prev.filter((_, i) => i !== idx);
+      if (next.length === 1) {
+        setAssignedTo(next[0]);
+        const chosen = activeUsers.find((u) => u.id === next[0]);
+        if (chosen) setDepartment(chosen.department);
+      } else if (next.length > 0) {
+        setAssignedTo(next[0]);
+      } else {
+        setAssignedTo("");
+      }
+      return next;
+    });
+    setChainNotes((prev) => {
+      const next: Record<string, string> = {};
+      Object.entries(prev).forEach(([k, v]) => {
+        const num = Number(k);
+        if (Number.isInteger(num) && String(num) === k) {
+          if (num < idx) next[k] = v;
+          else if (num > idx) next[String(num - 1)] = v;
+        } else {
+          next[k] = v;
+        }
+      });
+      return next;
+    });
+  }
+
+  function addAssigneeAgain(uid: string) {
+    setSelectedAssignees((prev) => {
+      const next = [...prev, uid];
+      if (!assignedTo) setAssignedTo(next[0]);
+      return next;
+    });
+  }
+
   function toggleAssignee(uid: string) {
     setSelectedAssignees((prev) => {
       const next = prev.includes(uid)
@@ -1080,9 +1117,9 @@ export function TaskModal({
                       if (!u) return null;
                       return (
                         <button
-                          key={uid}
+                          key={`${uid}-${idx}`}
                           type="button"
-                          onClick={() => toggleAssignee(uid)}
+                          onClick={() => removeAssigneeAt(idx)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition"
                         >
                           {assignmentMode === "chain" &&
@@ -1139,7 +1176,7 @@ export function TaskModal({
                         if (!u) return null;
                         return (
                           <div
-                            key={`note-${uid}`}
+                            key={`note-${uid}-${idx}`}
                             className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5"
                           >
                             <span className="text-[11px] font-bold text-indigo-700 shrink-0">
@@ -1147,14 +1184,14 @@ export function TaskModal({
                             </span>
                             <input
                               type="text"
-                              value={chainNotes[uid] || ""}
+                              value={chainNotes[String(idx)] ?? ""}
                               onChange={(e) =>
                                 setChainNotes((prev) => ({
                                   ...prev,
-                                  [uid]: e.target.value,
+                                  [String(idx)]: e.target.value,
                                 }))
                               }
-                              placeholder={`Коментар для ${u.full_name.split(" ")[0]} (необов'язково)...`}
+                              placeholder={`Коментар для ${u.full_name.split(" ")[0]} (етап ${idx + 1}, необов'язково)...`}
                               className="flex-1 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none min-w-0"
                             />
                           </div>
@@ -1218,18 +1255,27 @@ export function TaskModal({
                     </div>
                   ) : (
                     filteredPickerUsers.map((u) => {
-                      const checked = selectedAssignees.includes(u.id);
+                      const repeatCount = selectedAssignees.filter(
+                        (id) => id === u.id
+                      ).length;
+                      const checked = repeatCount > 0;
                       const dept = DEPARTMENT_MAP[u.department];
                       return (
-                        <button
+                        <div
                           key={u.id}
-                          type="button"
-                          onClick={() => toggleAssignee(u.id)}
-                          className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left transition ${
+                          className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 transition ${
                             checked ? "bg-blue-50" : "hover:bg-slate-50"
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              assignmentMode === "chain" && checked
+                                ? addAssigneeAgain(u.id)
+                                : toggleAssignee(u.id)
+                            }
+                            className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                          >
                             <span
                               className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
                                 checked
@@ -1249,15 +1295,32 @@ export function TaskModal({
                               {u.full_name}
                               {u.id === currentUser.id ? " (Ви)" : ""}
                             </span>
+                            {assignmentMode === "chain" && repeatCount > 1 && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-600 text-white shrink-0">
+                                ×{repeatCount}
+                              </span>
+                            )}
+                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {assignmentMode === "chain" && checked && (
+                              <button
+                                type="button"
+                                onClick={() => addAssigneeAgain(u.id)}
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 transition"
+                                title="Додати цього працівника ще раз на наступний етап"
+                              >
+                                + ще раз
+                              </button>
+                            )}
+                            {dept && (
+                              <span
+                                className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full ${dept.badgeBg} ${dept.badgeText}`}
+                              >
+                                {dept.shortName}
+                              </span>
+                            )}
                           </div>
-                          {dept && (
-                            <span
-                              className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full ${dept.badgeBg} ${dept.badgeText}`}
-                            >
-                              {dept.shortName}
-                            </span>
-                          )}
-                        </button>
+                        </div>
                       );
                     })
                   )}

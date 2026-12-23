@@ -152,15 +152,15 @@ export async function POST(request: Request) {
         ? new Date(body.due_at).toISOString()
         : null;
 
-    const rawAssigneeIds: string[] = Array.isArray(body?.assigned_to_ids)
-      ? Array.from(
-          new Set(
-            body.assigned_to_ids
-              .map((v: unknown) => String(v ?? "").trim())
-              .filter(Boolean)
-          )
-        )
+    const isChainModeEarly = body?.assignment_mode === "chain";
+    const parsedAssigneeIds: string[] = Array.isArray(body?.assigned_to_ids)
+      ? body.assigned_to_ids
+          .map((v: unknown) => String(v ?? "").trim())
+          .filter(Boolean)
       : [];
+    const rawAssigneeIds: string[] = isChainModeEarly
+      ? parsedAssigneeIds
+      : Array.from(new Set(parsedAssigneeIds));
 
     if (rawAssigneeIds.length > 1) {
       const allUsers = await db.listUsers();
@@ -185,7 +185,7 @@ export async function POST(request: Request) {
             : {};
         const chainSteps = rawAssigneeIds.map((uid, idx) => {
           const u = userMap.get(uid);
-          const stepNote = String(rawNotes[uid] ?? rawNotes[String(idx)] ?? "").trim();
+          const stepNote = String(rawNotes[String(idx)] ?? rawNotes[uid] ?? "").trim();
           return {
             user_id: uid,
             user_name: u?.full_name ?? "Невідомо",
