@@ -44,32 +44,49 @@ export async function POST(request: Request) {
 }
 Випиши всі операції з розділів ДОПЕЧАТНЫЙ ПРОЦЕСС та ПОСЛЕПЕЧАТНЫЙ ПРОЦЕСС (або аналогічних). Якщо щось не видно — залиш порожнім рядком.`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: base64 } },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-          },
-        }),
-      }
-    );
+    const models = ["gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"];
+    let res: Response | null = null;
+    let lastStatus = 0;
 
-    if (!res.ok) {
-      const errText = await res.text();
-      console.error("Gemini scan error:", res.status, errText);
+    for (const model of models) {
+      const attempt = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: mimeType, data: base64 } },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+            },
+          }),
+        }
+      );
+      lastStatus = attempt.status;
+      if (attempt.ok) {
+        res = attempt;
+        break;
+      }
+      if (attempt.status !== 404) {
+        const errText = await attempt.text();
+        console.error(`Gemini scan error (${model}):`, attempt.status, errText);
+        return NextResponse.json(
+          { error: `Помилка розпізнавання (${attempt.status}).` },
+          { status: 502 }
+        );
+      }
+    }
+
+    if (!res) {
       return NextResponse.json(
-        { error: `Помилка розпізнавання (${res.status}). Перевірте GEMINI_API_KEY.` },
+        { error: `Помилка розпізнавання (${lastStatus}).` },
         { status: 502 }
       );
     }
