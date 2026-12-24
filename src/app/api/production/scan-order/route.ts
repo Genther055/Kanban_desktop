@@ -26,7 +26,10 @@ export async function POST(request: Request) {
 
     const bytes = await file.arrayBuffer();
     const base64 = Buffer.from(bytes).toString("base64");
-    const mimeType = file.type || "image/jpeg";
+    const rawType = (file.type || "").toLowerCase();
+    const mimeType = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(rawType)
+      ? rawType
+      : "image/jpeg";
 
     const prompt = `Ти помічник друкарні. Прочитай це фото паперового наряду (замовлення) і поверни ТІЛЬКИ валідний JSON без markdown-блоків у такому форматі:
 {
@@ -65,7 +68,8 @@ export async function POST(request: Request) {
             (m) =>
               m.name &&
               (m.supportedGenerationMethods || []).includes("generateContent") &&
-              /flash|gemini/i.test(m.name)
+              /gemini/i.test(m.name) &&
+              !/embedding|tts|imagen|veo|learnlm|aqa|robotics|thinking|audio/i.test(m.name)
           )
           .map((m) => String(m.name).replace(/^models\//, ""))
           .sort((a, b) => {
@@ -113,8 +117,15 @@ export async function POST(request: Request) {
       if (attempt.status !== 404) {
         const errText = await attempt.text();
         console.error(`Gemini scan error (${model}):`, attempt.status, errText);
+        let detail = "";
+        try {
+          const parsedErr = JSON.parse(errText);
+          detail = parsedErr?.error?.message ? `: ${parsedErr.error.message}` : "";
+        } catch {
+          detail = "";
+        }
         return NextResponse.json(
-          { error: `Помилка розпізнавання (${attempt.status}).` },
+          { error: `Помилка розпізнавання (${attempt.status}, ${model})${detail}` },
           { status: 502 }
         );
       }
