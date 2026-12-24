@@ -883,8 +883,38 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         key={idx}
                         className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start bg-zinc-50/70 border border-zinc-200 rounded-xl p-2"
                       >
-                        {/* Left: operation name + qty */}
-                        <div className="lg:col-span-7 flex items-center gap-2">
+                        {/* Left: reorder + operation name + qty */}
+                        <div className="lg:col-span-7 flex items-center gap-1.5">
+                          <div className="flex flex-col shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => {
+                                if (idx === 0) return;
+                                const copy = [...newOrderItems];
+                                [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                setNewOrderItems(copy);
+                              }}
+                              className="text-[10px] leading-none px-1 py-0.5 text-zinc-400 hover:text-zinc-800 disabled:opacity-25"
+                              title="Вище"
+                            >
+                              ▲
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === newOrderItems.length - 1}
+                              onClick={() => {
+                                if (idx === newOrderItems.length - 1) return;
+                                const copy = [...newOrderItems];
+                                [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
+                                setNewOrderItems(copy);
+                              }}
+                              className="text-[10px] leading-none px-1 py-0.5 text-zinc-400 hover:text-zinc-800 disabled:opacity-25"
+                              title="Нижче"
+                            >
+                              ▼
+                            </button>
+                          </div>
                           <span className="text-xs font-bold text-zinc-400 w-5 text-right shrink-0">
                             {idx + 1}.
                           </span>
@@ -1272,7 +1302,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                     </div>
 
                     <div className="divide-y divide-zinc-100 border-t border-zinc-100 pt-2">
-                      {order.items.map((item) => {
+                      {order.items.map((item, itemIdx) => {
                         const done = doneByOrderItem.get(`${order.id}::${item.id}`) || 0;
                         const rem = Math.max(0, item.amount - done);
                         const inputKey = `ord::${order.id}::${item.id}`;
@@ -1282,12 +1312,47 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                             key={item.id}
                             className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                           >
-                            <div className="min-w-[180px] flex-1">
-                              <span className="font-semibold text-zinc-800">
-                                {item.service_name}
-                              </span>{" "}
-                              <span className="text-zinc-500">
-                                — <strong>{done}</strong>/{item.amount}
+                            <div className="min-w-[180px] flex-1 flex items-center gap-1.5">
+                              <div className="flex flex-col shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={busy || itemIdx === 0}
+                                  onClick={() =>
+                                    sendAction({
+                                      action: "reorder_order_item",
+                                      order_id: order.id,
+                                      index: itemIdx,
+                                      direction: "up",
+                                    })
+                                  }
+                                  className="text-[9px] leading-none px-1 py-0.5 text-zinc-400 hover:text-zinc-800 disabled:opacity-25"
+                                  title="Підняти вище"
+                                >
+                                  ▲
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy || itemIdx === order.items.length - 1}
+                                  onClick={() =>
+                                    sendAction({
+                                      action: "reorder_order_item",
+                                      order_id: order.id,
+                                      index: itemIdx,
+                                      direction: "down",
+                                    })
+                                  }
+                                  className="text-[9px] leading-none px-1 py-0.5 text-zinc-400 hover:text-zinc-800 disabled:opacity-25"
+                                  title="Опустити нижче"
+                                >
+                                  ▼
+                                </button>
+                              </div>
+                              <div>
+                                <span className="font-semibold text-zinc-800">
+                                  {itemIdx + 1}. {item.service_name}
+                                </span>{" "}
+                                <span className="text-zinc-500">
+                                  — <strong>{done}</strong>/{item.amount}
                                 {rem > 0 ? (
                                   <span className="text-amber-700 ml-1">
                                     (зал. {rem})
@@ -1298,6 +1363,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                   </span>
                                 )}
                               </span>
+                              </div>
                             </div>
 
                             {/* Responsible employees */}

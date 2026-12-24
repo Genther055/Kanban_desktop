@@ -312,6 +312,24 @@ export async function POST(request: Request) {
       const status = String(body.status || "pending") as OrderStatus;
       const order = state.orders.find((o) => o.id === orderId);
       if (order) order.status = status;
+    } else if (action === "reorder_order_item") {
+      const orderId = String(body.order_id || "");
+      const index = Number(body.index);
+      const direction = body.direction === "up" ? -1 : 1;
+      const order = state.orders.find((o) => o.id === orderId);
+      if (
+        order &&
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < order.items.length
+      ) {
+        const target = index + direction;
+        if (target >= 0 && target < order.items.length) {
+          const copy = [...order.items];
+          [copy[index], copy[target]] = [copy[target], copy[index]];
+          order.items = copy;
+        }
+      }
     } else if (action === "update_order_designer") {
       const orderId = String(body.order_id || "");
       const designer = String(body.designer || "").trim();
