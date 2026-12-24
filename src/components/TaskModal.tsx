@@ -30,6 +30,7 @@ import {
   TaskWithUsers,
   userHasDepartment,
 } from "@/lib/types";
+import { compressImageForScan } from "@/lib/compress-image";
 import {
   formatFullDateTime,
   formatMsDuration,
@@ -125,8 +126,9 @@ export function TaskModal({
     setScanningOrder(true);
     setError(null);
     try {
+      const optimized = await compressImageForScan(file);
       const fd = new FormData();
-      fd.append("image", file);
+      fd.append("image", optimized);
       const res = await fetch("/api/production/scan-order", {
         method: "POST",
         body: fd,

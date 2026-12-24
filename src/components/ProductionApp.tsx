@@ -23,6 +23,7 @@ import {
   OrderStatus,
   ProductionState,
 } from "@/lib/production-types";
+import { compressImageForScan } from "@/lib/compress-image";
 
 interface EmployeeOption {
   id: string;
@@ -96,8 +97,9 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     if (!file || !state) return;
     setScanningOrder(true);
     try {
+      const optimized = await compressImageForScan(file);
       const fd = new FormData();
-      fd.append("image", file);
+      fd.append("image", optimized);
       const res = await fetch("/api/production/scan-order", {
         method: "POST",
         body: fd,
