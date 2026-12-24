@@ -69,7 +69,7 @@ export async function POST(request: Request) {
               m.name &&
               (m.supportedGenerationMethods || []).includes("generateContent") &&
               /gemini/i.test(m.name) &&
-              !/embedding|tts|imagen|veo|learnlm|aqa|robotics|thinking|audio/i.test(m.name)
+              !/embedding|tts|imagen|veo|learnlm|aqa|robotics|thinking|audio|image/i.test(m.name)
           )
           .map((m) => String(m.name).replace(/^models\//, ""))
           .sort((a, b) => {
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
         res = attempt;
         break;
       }
-      if (attempt.status !== 404) {
+      if (attempt.status !== 404 && attempt.status !== 429) {
         const errText = await attempt.text();
         console.error(`Gemini scan error (${model}):`, attempt.status, errText);
         let detail = "";
