@@ -114,7 +114,7 @@ export async function POST(request: Request) {
         res = attempt;
         break;
       }
-      if (attempt.status !== 404 && attempt.status !== 429) {
+      if (attempt.status !== 404 && attempt.status !== 429 && attempt.status !== 503) {
         const errText = await attempt.text();
         console.error(`Gemini scan error (${model}):`, attempt.status, errText);
         let detail = "";
