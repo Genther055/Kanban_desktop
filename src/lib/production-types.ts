@@ -63,6 +63,8 @@ export interface OrderItem {
   service_name: string;
   price: number;
   amount: number; // планова кількість
+  assigned_user_ids?: string[];
+  assigned_user_names?: string[];
 }
 
 export interface MaterialItem {

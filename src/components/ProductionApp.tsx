@@ -92,7 +92,12 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   );
   const [newOrderItems, setNewOrderItems] = useState<
-    Array<{ service_id: string; amount: string }>
+    Array<{
+      service_id: string;
+      custom_name?: string;
+      amount: string;
+      assigned_user_ids: string[];
+    }>
   >([]);
   const [newOrderDesigner, setNewOrderDesigner] = useState("");
   const [newOrderMaterials, setNewOrderMaterials] = useState<MaterialItem[]>([]);
@@ -130,24 +135,24 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
       const qtyNum = Number(String(o.amount || "").replace(/[^\d]/g, ""));
       if (qtyNum > 0) setNewOrderAmount(String(qtyNum));
 
-      if (Array.isArray(o.operations) && o.operations.length > 0 && state.services.length > 0) {
+      if (Array.isArray(o.operations) && o.operations.length > 0) {
         const mapped = o.operations.map((op: { name?: string; amount?: string | number }) => {
-          const opName = String(op.name || "").toLowerCase();
+          const rawOpName = String(op.name || "Операція").trim();
+          const opName = rawOpName.toLowerCase();
           const match = state.services.find((s) => {
             const sName = s.name.toLowerCase();
             return (
+              sName === opName ||
               sName.includes(opName) ||
-              opName.includes(sName.split(" ")[0]) ||
-              (/рез|різ/i.test(opName) && /різ/i.test(sName)) ||
-              (/упак|пак/i.test(opName) && /пак/i.test(sName)) ||
-              (/печ|друк/i.test(opName) && /друк/i.test(sName)) ||
-              (/фальц|біг/i.test(opName) && /фальц|біг/i.test(sName))
+              opName.includes(sName.split(" ")[0])
             );
           });
           const amt = Number(String(op.amount || "").replace(/[^\d]/g, ""));
           return {
-            service_id: match?.id || state.services[0].id,
+            service_id: match?.id || "__custom__",
+            custom_name: rawOpName,
             amount: String(amt > 0 ? amt : qtyNum > 0 ? qtyNum : 100),
+            assigned_user_ids: [],
           };
         });
         setNewOrderItems(mapped);
@@ -199,7 +204,13 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
         setNewOrderItems((prev) =>
           prev.length > 0
             ? prev
-            : [{ service_id: data.state.services[0].id, amount: "100" }]
+            : [
+                {
+                  service_id: data.state.services[0].id,
+                  amount: "100",
+                  assigned_user_ids: [],
+                },
+              ]
         );
       }
     } catch (e) {
@@ -776,7 +787,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                 <div className="space-y-2 border-t border-zinc-100 pt-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-zinc-700">
-                      Операції в наряді:
+                      Операції в наряді та відповідальні:
                     </span>
                     <button
                       type="button"
@@ -784,8 +795,10 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         setNewOrderItems((prev) => [
                           ...prev,
                           {
-                            service_id: state.services[0]?.id || "",
+                            service_id: state.services[0]?.id || "__custom__",
+                            custom_name: "",
                             amount: newOrderAmount || "100",
+                            assigned_user_ids: [],
                           },
                         ])
                       }
@@ -794,45 +807,139 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                       + Додати операцію
                     </button>
                   </div>
-                  {newOrderItems.map((row, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <select
-                        value={row.service_id}
-                        onChange={(e) => {
-                          const copy = [...newOrderItems];
-                          copy[idx] = { ...copy[idx], service_id: e.target.value };
-                          setNewOrderItems(copy);
-                        }}
-                        className="flex-1 px-2.5 py-1.5 rounded-xl border border-zinc-200 text-sm"
+                  <div className="space-y-2">
+                    {newOrderItems.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start bg-zinc-50/70 border border-zinc-200 rounded-xl p-2"
                       >
-                        {state.services.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name} ({s.price} ₴ / {s.amount})
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        value={row.amount}
-                        onChange={(e) => {
-                          const copy = [...newOrderItems];
-                          copy[idx] = { ...copy[idx], amount: e.target.value };
-                          setNewOrderItems(copy);
-                        }}
-                        className="w-24 px-2.5 py-1.5 rounded-xl border border-zinc-200 text-sm"
-                        placeholder="К-сть"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNewOrderItems((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="p-1.5 text-zinc-400 hover:text-rose-600"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+                        {/* Left: operation name + qty */}
+                        <div className="lg:col-span-7 flex items-center gap-2">
+                          <span className="text-xs font-bold text-zinc-400 w-5 text-right shrink-0">
+                            {idx + 1}.
+                          </span>
+                          {row.service_id === "__custom__" ? (
+                            <input
+                              type="text"
+                              value={row.custom_name || ""}
+                              onChange={(e) => {
+                                const copy = [...newOrderItems];
+                                copy[idx] = {
+                                  ...copy[idx],
+                                  custom_name: e.target.value,
+                                };
+                                setNewOrderItems(copy);
+                              }}
+                              placeholder="Назва операції"
+                              className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs sm:text-sm font-medium"
+                            />
+                          ) : (
+                            <select
+                              value={row.service_id}
+                              onChange={(e) => {
+                                const copy = [...newOrderItems];
+                                copy[idx] = {
+                                  ...copy[idx],
+                                  service_id: e.target.value,
+                                };
+                                setNewOrderItems(copy);
+                              }}
+                              className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs sm:text-sm"
+                            >
+                              <option value="__custom__">Власна назва...</option>
+                              {state.services.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name} ({s.price} ₴ / {s.amount})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <input
+                            type="number"
+                            value={row.amount}
+                            onChange={(e) => {
+                              const copy = [...newOrderItems];
+                              copy[idx] = { ...copy[idx], amount: e.target.value };
+                              setNewOrderItems(copy);
+                            }}
+                            className="w-20 px-2 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs sm:text-sm text-center"
+                            placeholder="К-сть"
+                          />
+                        </div>
+
+                        {/* Right: assign production employees */}
+                        <div className="lg:col-span-5 flex items-center gap-1.5 flex-wrap">
+                          <div className="flex-1 flex flex-wrap items-center gap-1 min-w-[140px]">
+                            {row.assigned_user_ids.map((uid) => {
+                              const emp = employees.find((e) => e.id === uid);
+                              if (!emp) return null;
+                              return (
+                                <button
+                                  key={uid}
+                                  type="button"
+                                  onClick={() => {
+                                    const copy = [...newOrderItems];
+                                    copy[idx] = {
+                                      ...copy[idx],
+                                      assigned_user_ids: copy[
+                                        idx
+                                      ].assigned_user_ids.filter((id) => id !== uid),
+                                    };
+                                    setNewOrderItems(copy);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-medium hover:bg-indigo-700"
+                                  title="Натисніть, щоб прибрати"
+                                >
+                                  {emp.full_name.split(" ").slice(0, 2).join(" ")}
+                                  <span>×</span>
+                                </button>
+                              );
+                            })}
+                            <select
+                              value=""
+                              onChange={(e) => {
+                                const uid = e.target.value;
+                                if (!uid) return;
+                                const copy = [...newOrderItems];
+                                if (!copy[idx].assigned_user_ids.includes(uid)) {
+                                  copy[idx] = {
+                                    ...copy[idx],
+                                    assigned_user_ids: [
+                                      ...copy[idx].assigned_user_ids,
+                                      uid,
+                                    ],
+                                  };
+                                  setNewOrderItems(copy);
+                                }
+                              }}
+                              className="px-2 py-1 rounded-lg bg-white border border-zinc-200 text-[11px] text-zinc-700 max-w-[170px]"
+                            >
+                              <option value="">+ Відповідальний...</option>
+                              {employees
+                                .filter((e) => !row.assigned_user_ids.includes(e.id))
+                                .map((e) => (
+                                  <option key={e.id} value={e.id}>
+                                    {e.full_name}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNewOrderItems((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="p-1.5 text-zinc-400 hover:text-rose-600 shrink-0"
+                            title="Видалити рядок"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 {(newOrderMaterials.length > 0 ||
@@ -942,7 +1049,9 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                           postpress_ops: newOrderPostpress,
                           items: newOrderItems.map((i) => ({
                             service_id: i.service_id,
+                            custom_name: i.custom_name,
                             amount: Number(i.amount),
+                            assigned_user_ids: i.assigned_user_ids,
                           })),
                         },
                         "Наряд створено"
@@ -1050,6 +1159,14 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                             className="text-xs px-2.5 py-1 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-700"
                           >
                             {item.service_name}: <strong>{done}</strong>/{item.amount}
+                            {item.assigned_user_names &&
+                              item.assigned_user_names.length > 0 && (
+                                <span className="ml-1.5 text-indigo-700 font-medium">
+                                  ({item.assigned_user_names
+                                    .map((n) => n.split(" ")[0])
+                                    .join(", ")})
+                                </span>
+                              )}
                           </span>
                         );
                       })}

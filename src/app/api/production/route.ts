@@ -245,19 +245,39 @@ export async function POST(request: Request) {
         );
       }
 
+      const allUsers = await db.listUsers();
+      const userMap = new Map(allUsers.map((u) => [u.id, u.full_name]));
       const orderId = crypto.randomUUID();
       const items = rawItems
         .map((ri) => {
-          const r = ri as { service_id?: string; amount?: number };
+          const r = ri as {
+            service_id?: string;
+            custom_name?: string;
+            amount?: number;
+            assigned_user_ids?: string[];
+          };
           const srv = state.services.find((s) => s.id === r.service_id);
-          if (!srv) return null;
+          const customName = String(r.custom_name || "").trim();
+          if (!srv && !customName) return null;
+          const assignedIds = Array.isArray(r.assigned_user_ids)
+            ? Array.from(new Set(r.assigned_user_ids.map(String).filter(Boolean)))
+            : [];
+          const assignedNames = assignedIds
+            .map((id) => userMap.get(id))
+            .filter((n): n is string => Boolean(n));
           return {
             id: crypto.randomUUID(),
             order_id: orderId,
-            service_id: srv.id,
-            service_name: srv.name,
-            price: getUnitPrice(srv),
+            service_id: srv ? srv.id : "custom",
+            service_name: customName || srv?.name || "Операція",
+            price: srv ? getUnitPrice(srv) : 0,
             amount: Math.max(1, Math.floor(Number(r.amount || amount))),
+            ...(assignedIds.length > 0
+              ? {
+                  assigned_user_ids: assignedIds,
+                  assigned_user_names: assignedNames,
+                }
+              : {}),
           };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);
