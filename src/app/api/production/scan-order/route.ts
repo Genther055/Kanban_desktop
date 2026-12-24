@@ -5,10 +5,10 @@ export const dynamic = "force-dynamic";
 
 let cachedWorkingModel: string | null = null;
 const FAST_FALLBACK_MODELS = [
+  "gemini-flash-lite-latest",
+  "gemini-flash-latest",
   "gemini-2.5-flash-lite",
-  "gemini-2.0-flash-lite",
   "gemini-2.5-flash",
-  "gemini-2.0-flash",
 ];
 
 export async function POST(request: Request) {
@@ -55,13 +55,54 @@ export async function POST(request: Request) {
 }
 Випиши всі операції з розділів ДОПЕЧАТНЫЙ ПРОЦЕСС та ПОСЛЕПЕЧАТНЫЙ ПРОЦЕСС (або аналогічних). Якщо щось не видно — залиш порожнім рядком.`;
 
-    // Використовуємо закешовану робочу модель без зайвого запиту /models
+    // Використовуємо закешовану робочу модель; список запитуємо лише один раз при холодному старті
     let modelNames: string[] = cachedWorkingModel
       ? [
           cachedWorkingModel,
           ...FAST_FALLBACK_MODELS.filter((m) => m !== cachedWorkingModel),
         ]
       : [...FAST_FALLBACK_MODELS];
+
+    if (!cachedWorkingModel) {
+      try {
+        const listRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+          { signal: AbortSignal.timeout(4000) }
+        );
+        if (listRes.ok) {
+          const listData = (await listRes.json()) as {
+            models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+          };
+          const available = (listData.models || [])
+            .filter(
+              (m) =>
+                m.name &&
+                (m.supportedGenerationMethods || []).includes("generateContent") &&
+                /gemini/i.test(m.name) &&
+                !/embedding|tts|imagen|veo|learnlm|aqa|robotics|thinking|audio|image/i.test(m.name)
+            )
+            .map((m) => String(m.name).replace(/^models\//, ""))
+            .sort((a, b) => {
+              const score = (n: string) =>
+                /flash-lite-latest/i.test(n)
+                  ? 0
+                  : /flash-lite/i.test(n)
+                    ? 1
+                    : /flash-latest/i.test(n)
+                      ? 2
+                      : /flash/i.test(n)
+                        ? 3
+                        : 4;
+              return score(a) - score(b);
+            });
+          if (available.length > 0) {
+            modelNames = Array.from(new Set([...available, ...modelNames]));
+          }
+        }
+      } catch {
+        // використовуємо FAST_FALLBACK_MODELS
+      }
+    }
 
     let res: Response | null = null;
     let lastStatus = 0;
