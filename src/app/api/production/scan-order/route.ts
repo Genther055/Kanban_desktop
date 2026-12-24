@@ -44,11 +44,47 @@ export async function POST(request: Request) {
 }
 Випиши всі операції з розділів ДОПЕЧАТНЫЙ ПРОЦЕСС та ПОСЛЕПЕЧАТНЫЙ ПРОЦЕСС (або аналогічних). Якщо щось не видно — залиш порожнім рядком.`;
 
-    const models = ["gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"];
+    // Автоматично дізнаємося доступні для цього ключа моделі Gemini Flash
+    let modelNames: string[] = [
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-2.0-flash-lite",
+      "gemini-1.5-flash-latest",
+      "gemini-1.5-flash",
+    ];
+    try {
+      const listRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+      );
+      if (listRes.ok) {
+        const listData = (await listRes.json()) as {
+          models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+        };
+        const available = (listData.models || [])
+          .filter(
+            (m) =>
+              m.name &&
+              (m.supportedGenerationMethods || []).includes("generateContent") &&
+              /flash|gemini/i.test(m.name)
+          )
+          .map((m) => String(m.name).replace(/^models\//, ""))
+          .sort((a, b) => {
+            const score = (n: string) =>
+              /2\.5-flash/i.test(n) ? 0 : /2\.0-flash/i.test(n) ? 1 : /flash/i.test(n) ? 2 : 3;
+            return score(a) - score(b);
+          });
+        if (available.length > 0) {
+          modelNames = Array.from(new Set([...available, ...modelNames]));
+        }
+      }
+    } catch {
+      // використовуємо резервний список
+    }
+
     let res: Response | null = null;
     let lastStatus = 0;
 
-    for (const model of models) {
+    for (const model of modelNames) {
       const attempt = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
