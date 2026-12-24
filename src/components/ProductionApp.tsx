@@ -90,6 +90,60 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   const [newOrderItems, setNewOrderItems] = useState<
     Array<{ service_id: string; amount: string }>
   >([]);
+  const [scanningOrder, setScanningOrder] = useState(false);
+
+  async function handleScanOrderPhoto(file: File | null) {
+    if (!file || !state) return;
+    setScanningOrder(true);
+    try {
+      const fd = new FormData();
+      fd.append("image", file);
+      const res = await fetch("/api/production/scan-order", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showMsg(data.error || "Помилка розпізнавання фото");
+        return;
+      }
+      const o = data.order || {};
+      setShowOrderForm(true);
+      if (o.order_number) setNewOrderName(`№ ${String(o.order_number).replace(/^№\s*/, "")}`);
+      if (o.customer) setNewOrderCustomer(String(o.customer));
+      if (o.product) setNewOrderProduct(String(o.product));
+      const qtyNum = Number(String(o.amount || "").replace(/[^\d]/g, ""));
+      if (qtyNum > 0) setNewOrderAmount(String(qtyNum));
+
+      if (Array.isArray(o.operations) && o.operations.length > 0 && state.services.length > 0) {
+        const mapped = o.operations.map((op: { name?: string; amount?: string | number }) => {
+          const opName = String(op.name || "").toLowerCase();
+          const match = state.services.find((s) => {
+            const sName = s.name.toLowerCase();
+            return (
+              sName.includes(opName) ||
+              opName.includes(sName.split(" ")[0]) ||
+              (/рез|різ/i.test(opName) && /різ/i.test(sName)) ||
+              (/упак|пак/i.test(opName) && /пак/i.test(sName)) ||
+              (/печ|друк/i.test(opName) && /друк/i.test(sName)) ||
+              (/фальц|біг/i.test(opName) && /фальц|біг/i.test(sName))
+            );
+          });
+          const amt = Number(String(op.amount || "").replace(/[^\d]/g, ""));
+          return {
+            service_id: match?.id || state.services[0].id,
+            amount: String(amt > 0 ? amt : qtyNum > 0 ? qtyNum : 100),
+          };
+        });
+        setNewOrderItems(mapped);
+      }
+      showMsg("Наряд розпізнано — перевір поля й збережи!");
+    } catch {
+      showMsg("Помилка мережі при скануванні");
+    } finally {
+      setScanningOrder(false);
+    }
+  }
 
   // Inputs for Stats filter
   const [statsFrom, setStatsFrom] = useState(() => {
@@ -613,18 +667,42 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
         {/* === TAB 2: ORDERS === */}
         {tab === "orders" && (
           <section className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-zinc-800">
                 Усі наряди / замовлення ({state.orders.length})
               </h2>
-              <button
-                type="button"
-                onClick={() => setShowOrderForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 text-xs font-semibold"
-              >
-                <Plus className="w-4 h-4" />
-                Новий наряд
-              </button>
+              <div className="flex items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold cursor-pointer transition">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    disabled={scanningOrder}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      e.target.value = "";
+                      handleScanOrderPhoto(f);
+                    }}
+                  />
+                  {scanningOrder ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Розпізнаю...
+                    </>
+                  ) : (
+                    <>📷 Фото наряду</>
+                  )}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowOrderForm((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 text-xs font-semibold"
+                >
+                  <Plus className="w-4 h-4" />
+                  Новий наряд
+                </button>
+              </div>
             </div>
 
             {showOrderForm && (
