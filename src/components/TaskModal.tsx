@@ -118,6 +118,56 @@ export function TaskModal({
   const [isOrder, setIsOrder] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
   const [orderQty, setOrderQty] = useState("");
+  const [scanningOrder, setScanningOrder] = useState(false);
+
+  async function handleScanOrderPhoto(file: File | null) {
+    if (!file) return;
+    setScanningOrder(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("image", file);
+      const res = await fetch("/api/production/scan-order", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Помилка розпізнавання фото");
+        return;
+      }
+      const o = data.order || {};
+      if (o.order_number) setOrderNumber(String(o.order_number));
+      if (o.amount) setOrderQty(String(o.amount));
+      const titleParts = [
+        o.order_number ? `№${o.order_number}` : "",
+        o.customer || "",
+        o.product || "",
+      ].filter(Boolean);
+      if (titleParts.length > 0) setTitle(titleParts.join(" · "));
+
+      const lines: string[] = [];
+      if (o.designer) lines.push(`Дизайнер: ${o.designer}`);
+      if (o.date_start) lines.push(`Дата прийому: ${o.date_start}`);
+      if (o.date_finish) lines.push(`Дата здачі: ${o.date_finish}`);
+      if (o.materials) lines.push(`Матеріали / друк: ${o.materials}`);
+      if (Array.isArray(o.operations) && o.operations.length > 0) {
+        lines.push("Операції:");
+        o.operations.forEach(
+          (op: { name?: string; amount?: string | number }, idx: number) => {
+            lines.push(
+              `${idx + 1}. ${op.name || "Операція"}${op.amount ? ` — ${op.amount}` : ""}`
+            );
+          }
+        );
+      }
+      if (lines.length > 0) setDescription(lines.join("\n"));
+    } catch {
+      setError("Помилка мережі при скануванні наряду");
+    } finally {
+      setScanningOrder(false);
+    }
+  }
   const [assigneeSearch, setAssigneeSearch] = useState("");
   const [assigneeDeptFilter, setAssigneeDeptFilter] = useState<string>("all");
   const [department, setDepartment] = useState<DepartmentId>(
@@ -1064,21 +1114,45 @@ export function TaskModal({
                 </div>
               </div>
               {isOrder && (
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={orderNumber}
-                    onChange={(e) => setOrderNumber(e.target.value)}
-                    placeholder="Номер наряду (напр. 24-105)"
-                    className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                  <input
-                    type="text"
-                    value={orderQty}
-                    onChange={(e) => setOrderQty(e.target.value)}
-                    placeholder="Тираж (напр. 1000 шт)"
-                    className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
+                <div className="space-y-2">
+                  <label className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      disabled={scanningOrder}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] || null;
+                        e.target.value = "";
+                        handleScanOrderPhoto(f);
+                      }}
+                    />
+                    {scanningOrder ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Розпізнаю наряд...
+                      </>
+                    ) : (
+                      <>📷 Сфотографувати / завантажити наряд</>
+                    )}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={orderNumber}
+                      onChange={(e) => setOrderNumber(e.target.value)}
+                      placeholder="Номер наряду (напр. 24-105)"
+                      className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <input
+                      type="text"
+                      value={orderQty}
+                      onChange={(e) => setOrderQty(e.target.value)}
+                      placeholder="Тираж (напр. 1000 шт)"
+                      className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
                 </div>
               )}
             </div>
