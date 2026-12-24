@@ -135,27 +135,51 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
       const qtyNum = Number(String(o.amount || "").replace(/[^\d]/g, ""));
       if (qtyNum > 0) setNewOrderAmount(String(qtyNum));
 
-      if (Array.isArray(o.operations) && o.operations.length > 0) {
-        const mapped = o.operations.map((op: { name?: string; amount?: string | number }) => {
-          const rawOpName = String(op.name || "Операція").trim();
-          const opName = rawOpName.toLowerCase();
-          const match = state.services.find((s) => {
-            const sName = s.name.toLowerCase();
-            return (
-              sName === opName ||
-              sName.includes(opName) ||
-              opName.includes(sName.split(" ")[0])
-            );
-          });
-          const amt = Number(String(op.amount || "").replace(/[^\d]/g, ""));
-          return {
-            service_id: match?.id || "__custom__",
-            custom_name: rawOpName,
-            amount: String(amt > 0 ? amt : qtyNum > 0 ? qtyNum : 100),
-            assigned_user_ids: [],
-          };
-        });
-        setNewOrderItems(mapped);
+      const printItems = Array.isArray(o.print_rows)
+        ? o.print_rows.map((p: PrintRow) => {
+            const label = [
+              `Друк: ${p.equipment || "Друк"}`,
+              p.paper_gsm ? `${p.paper_gsm} г/м` : "",
+              p.paper_size || "",
+              p.colors || "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            const sheets = Number(String(p.sheets_print || "").replace(/[^\d]/g, ""));
+            return {
+              service_id: "__custom__",
+              custom_name: label,
+              amount: String(sheets > 0 ? sheets : qtyNum > 0 ? qtyNum : 100),
+              assigned_user_ids: [] as string[],
+            };
+          })
+        : [];
+
+      const opItems =
+        Array.isArray(o.operations) && o.operations.length > 0
+          ? o.operations.map((op: { name?: string; amount?: string | number }) => {
+              const rawOpName = String(op.name || "Операція").trim();
+              const opName = rawOpName.toLowerCase();
+              const match = state.services.find((s) => {
+                const sName = s.name.toLowerCase();
+                return (
+                  sName === opName ||
+                  sName.includes(opName) ||
+                  opName.includes(sName.split(" ")[0])
+                );
+              });
+              const amt = Number(String(op.amount || "").replace(/[^\d]/g, ""));
+              return {
+                service_id: match?.id || "__custom__",
+                custom_name: rawOpName,
+                amount: String(amt > 0 ? amt : qtyNum > 0 ? qtyNum : 100),
+                assigned_user_ids: [] as string[],
+              };
+            })
+          : [];
+
+      if (printItems.length > 0 || opItems.length > 0) {
+        setNewOrderItems([...printItems, ...opItems]);
       }
       showMsg("Наряд розпізнано — перевір блоки й збережи!");
     } catch {
