@@ -152,7 +152,22 @@ export function TaskModal({
       if (o.designer) lines.push(`Дизайнер: ${o.designer}`);
       if (o.date_start) lines.push(`Дата прийому: ${o.date_start}`);
       if (o.date_finish) lines.push(`Дата здачі: ${o.date_finish}`);
-      if (o.materials) lines.push(`Матеріали / друк: ${o.materials}`);
+      if (Array.isArray(o.materials) && o.materials.length > 0) {
+        lines.push("Матеріали:");
+        o.materials.forEach((m: { name?: string; amount?: string; unit?: string }) => {
+          lines.push(`• ${m.name || ""} — ${m.amount || ""} ${m.unit || ""}`.trim());
+        });
+      } else if (typeof o.materials === "string" && o.materials) {
+        lines.push(`Матеріали / друк: ${o.materials}`);
+      }
+      if (Array.isArray(o.print_rows) && o.print_rows.length > 0) {
+        lines.push("Друк:");
+        o.print_rows.forEach((p: { equipment?: string; paper_gsm?: string; paper_size?: string; colors?: string; sheets_print?: string }) => {
+          lines.push(
+            `• ${[p.equipment, p.paper_gsm ? `${p.paper_gsm} г/м` : "", p.paper_size, p.colors, p.sheets_print ? `${p.sheets_print} арк.` : ""].filter(Boolean).join(" · ")}`
+          );
+        });
+      }
       if (Array.isArray(o.operations) && o.operations.length > 0) {
         lines.push("Операції:");
         o.operations.forEach(

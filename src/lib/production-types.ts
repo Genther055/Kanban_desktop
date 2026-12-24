@@ -65,16 +65,42 @@ export interface OrderItem {
   amount: number; // планова кількість
 }
 
+export interface MaterialItem {
+  name: string;
+  amount: string;
+  unit?: string;
+}
+
+export interface PrintRow {
+  equipment: string;
+  paper_gsm: string;
+  paper_size: string;
+  colors: string;
+  sheets_single: string;
+  sheets_print: string;
+  makeready: string;
+}
+
+export interface ProcessStepItem {
+  name: string;
+  amount: string;
+}
+
 export interface ProductionOrder {
   id: string;
   name: string; // номер замовлення (наряд)
   customer: string; // замовник (field_2)
   product: string; // назва продукції (field_1)
   amount: number; // загальний тираж
+  designer?: string;
   date_start: string;
   date_finish: string;
   status: OrderStatus;
   position: number; // пріоритет
+  materials?: MaterialItem[];
+  print_rows?: PrintRow[];
+  prepress_ops?: ProcessStepItem[];
+  postpress_ops?: ProcessStepItem[];
   items: OrderItem[];
   created_at: string;
 }

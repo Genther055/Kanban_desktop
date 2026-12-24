@@ -19,8 +19,11 @@ import {
   UserCheck,
 } from "lucide-react";
 import {
+  MaterialItem,
   ORDER_STATUS_META,
   OrderStatus,
+  PrintRow,
+  ProcessStepItem,
   ProductionState,
 } from "@/lib/production-types";
 import { compressImageForScan } from "@/lib/compress-image";
@@ -91,6 +94,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   const [newOrderItems, setNewOrderItems] = useState<
     Array<{ service_id: string; amount: string }>
   >([]);
+  const [newOrderDesigner, setNewOrderDesigner] = useState("");
+  const [newOrderMaterials, setNewOrderMaterials] = useState<MaterialItem[]>([]);
+  const [newOrderPrintRows, setNewOrderPrintRows] = useState<PrintRow[]>([]);
+  const [newOrderPrepress, setNewOrderPrepress] = useState<ProcessStepItem[]>([]);
+  const [newOrderPostpress, setNewOrderPostpress] = useState<ProcessStepItem[]>([]);
   const [scanningOrder, setScanningOrder] = useState(false);
 
   async function handleScanOrderPhoto(file: File | null) {
@@ -114,6 +122,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
       if (o.order_number) setNewOrderName(`№ ${String(o.order_number).replace(/^№\s*/, "")}`);
       if (o.customer) setNewOrderCustomer(String(o.customer));
       if (o.product) setNewOrderProduct(String(o.product));
+      setNewOrderDesigner(o.designer ? String(o.designer) : "");
+      setNewOrderMaterials(Array.isArray(o.materials) ? o.materials : []);
+      setNewOrderPrintRows(Array.isArray(o.print_rows) ? o.print_rows : []);
+      setNewOrderPrepress(Array.isArray(o.prepress_ops) ? o.prepress_ops : []);
+      setNewOrderPostpress(Array.isArray(o.postpress_ops) ? o.postpress_ops : []);
       const qtyNum = Number(String(o.amount || "").replace(/[^\d]/g, ""));
       if (qtyNum > 0) setNewOrderAmount(String(qtyNum));
 
@@ -139,7 +152,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
         });
         setNewOrderItems(mapped);
       }
-      showMsg("Наряд розпізнано — перевір поля й збережи!");
+      showMsg("Наряд розпізнано — перевір блоки й збережи!");
     } catch {
       showMsg("Помилка мережі при скануванні");
     } finally {
@@ -822,6 +835,85 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   ))}
                 </div>
 
+                {(newOrderMaterials.length > 0 ||
+                  newOrderPrintRows.length > 0 ||
+                  newOrderPrepress.length > 0 ||
+                  newOrderPostpress.length > 0) && (
+                  <div className="space-y-3 border-t border-zinc-100 pt-3 text-xs">
+                    {newOrderDesigner && (
+                      <div className="text-zinc-600">
+                        Дизайнер: <strong className="text-zinc-900">{newOrderDesigner}</strong>
+                      </div>
+                    )}
+                    {newOrderMaterials.length > 0 && (
+                      <div className="bg-zinc-50 rounded-xl p-2.5 border border-zinc-200">
+                        <div className="font-bold text-zinc-800 mb-1">Матеріали</div>
+                        {newOrderMaterials.map((m, i) => (
+                          <div key={i} className="flex justify-between gap-2 text-zinc-700 py-0.5">
+                            <span>{m.name}</span>
+                            <span className="font-semibold shrink-0">
+                              {m.amount} {m.unit || ""}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {newOrderPrintRows.length > 0 && (
+                      <div className="bg-zinc-50 rounded-xl p-2.5 border border-zinc-200 overflow-x-auto">
+                        <div className="font-bold text-zinc-800 mb-1">Друк</div>
+                        <table className="w-full text-[11px] text-left">
+                          <thead className="text-zinc-500 border-b border-zinc-200">
+                            <tr>
+                              <th className="py-1 pr-2">Обладнання</th>
+                              <th className="py-1 pr-2">г/м</th>
+                              <th className="py-1 pr-2">Розмір</th>
+                              <th className="py-1 pr-2">Фарб.</th>
+                              <th className="py-1 pr-2">Однот.</th>
+                              <th className="py-1 pr-2">Друк.</th>
+                              <th className="py-1">Прил.</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {newOrderPrintRows.map((p, i) => (
+                              <tr key={i} className="border-b border-zinc-100 last:border-0">
+                                <td className="py-1 pr-2 font-medium">{p.equipment}</td>
+                                <td className="py-1 pr-2">{p.paper_gsm}</td>
+                                <td className="py-1 pr-2">{p.paper_size}</td>
+                                <td className="py-1 pr-2">{p.colors}</td>
+                                <td className="py-1 pr-2">{p.sheets_single}</td>
+                                <td className="py-1 pr-2">{p.sheets_print}</td>
+                                <td className="py-1">{p.makeready}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {newOrderPrepress.length > 0 && (
+                      <div className="bg-zinc-50 rounded-xl p-2.5 border border-zinc-200">
+                        <div className="font-bold text-zinc-800 mb-1">Додрукарський процес</div>
+                        {newOrderPrepress.map((op, i) => (
+                          <div key={i} className="flex justify-between gap-2 text-zinc-700 py-0.5">
+                            <span>{i + 1}. {op.name}</span>
+                            <span className="font-semibold">{op.amount}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {newOrderPostpress.length > 0 && (
+                      <div className="bg-zinc-50 rounded-xl p-2.5 border border-zinc-200">
+                        <div className="font-bold text-zinc-800 mb-1">Післядрукарський процес</div>
+                        {newOrderPostpress.map((op, i) => (
+                          <div key={i} className="flex justify-between gap-2 text-zinc-700 py-0.5">
+                            <span>{i + 1}. {op.name}</span>
+                            <span className="font-semibold">{op.amount}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
@@ -840,9 +932,14 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                           name: newOrderName,
                           customer: newOrderCustomer,
                           product: newOrderProduct,
+                          designer: newOrderDesigner,
                           amount: Number(newOrderAmount),
                           date_start: newOrderStart,
                           date_finish: newOrderFinish,
+                          materials: newOrderMaterials,
+                          print_rows: newOrderPrintRows,
+                          prepress_ops: newOrderPrepress,
+                          postpress_ops: newOrderPostpress,
                           items: newOrderItems.map((i) => ({
                             service_id: i.service_id,
                             amount: Number(i.amount),
@@ -855,6 +952,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         setNewOrderName("");
                         setNewOrderCustomer("");
                         setNewOrderProduct("");
+                        setNewOrderDesigner("");
+                        setNewOrderMaterials([]);
+                        setNewOrderPrintRows([]);
+                        setNewOrderPrepress([]);
+                        setNewOrderPostpress([]);
                       }
                     }}
                     className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold"
@@ -952,6 +1054,63 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         );
                       })}
                     </div>
+
+                    {(order.materials?.length || order.print_rows?.length) ? (
+                      <details className="pt-1 text-xs">
+                        <summary className="cursor-pointer text-indigo-700 font-semibold">
+                          Матеріали, Друк та операції бланка
+                        </summary>
+                        <div className="mt-2 space-y-2">
+                          {order.designer && (
+                            <div className="text-zinc-600">
+                              Дизайнер: <strong>{order.designer}</strong>
+                            </div>
+                          )}
+                          {order.materials && order.materials.length > 0 && (
+                            <div className="bg-zinc-50 rounded-xl p-2 border border-zinc-200">
+                              <div className="font-bold text-zinc-800 mb-1">Матеріали</div>
+                              {order.materials.map((m, i) => (
+                                <div key={i} className="flex justify-between gap-2">
+                                  <span>{m.name}</span>
+                                  <span className="font-semibold">{m.amount} {m.unit || ""}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {order.print_rows && order.print_rows.length > 0 && (
+                            <div className="bg-zinc-50 rounded-xl p-2 border border-zinc-200 overflow-x-auto">
+                              <div className="font-bold text-zinc-800 mb-1">Друк</div>
+                              <table className="w-full text-[11px] text-left">
+                                <thead className="text-zinc-500 border-b border-zinc-200">
+                                  <tr>
+                                    <th className="py-1 pr-2">Обладнання</th>
+                                    <th className="py-1 pr-2">г/м</th>
+                                    <th className="py-1 pr-2">Розмір</th>
+                                    <th className="py-1 pr-2">Фарб.</th>
+                                    <th className="py-1 pr-2">Однот.</th>
+                                    <th className="py-1 pr-2">Друк.</th>
+                                    <th className="py-1">Прил.</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {order.print_rows.map((p, i) => (
+                                    <tr key={i}>
+                                      <td className="py-1 pr-2 font-medium">{p.equipment}</td>
+                                      <td className="py-1 pr-2">{p.paper_gsm}</td>
+                                      <td className="py-1 pr-2">{p.paper_size}</td>
+                                      <td className="py-1 pr-2">{p.colors}</td>
+                                      <td className="py-1 pr-2">{p.sheets_single}</td>
+                                      <td className="py-1 pr-2">{p.sheets_print}</td>
+                                      <td className="py-1">{p.makeready}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    ) : null}
                   </div>
                 );
               })}
