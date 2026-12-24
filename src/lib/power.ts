@@ -6,6 +6,8 @@ const VOE_JSON_URLS = [
 ];
 const BEZSVITLA_QUEUE_URL =
   "https://bezsvitla.com.ua/vinnytska-oblast/cherha-6-2";
+const ALERTS_ENERGY_QUEUE_URL =
+  "https://alerts.energy/vinnytska-oblast/6.2";
 const DEFAULT_QUEUE = "GPV6.2";
 
 // Перевірений офіційний графік з disconnection.voe.com.ua на випадок збою зовнішнього парсера e-svitlo
@@ -278,14 +280,15 @@ async function fetchSingleJsonFeed(url: string): Promise<ParsedFeed | null> {
  * Резервний парсер відкритої сторінки Черги 6.2 Вінницької області (bezsvitla.com.ua),
  * який спрацьовує автоматично, якщо GitHub-парсер e-svitlo повернув порожній день.
  */
-async function fetchBezsvitlaFallback(
+async function fetchHtmlQueueFallback(
+  baseUrl: string,
   now: Date,
   dateKey: string
 ): Promise<PowerDaySchedule | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3800);
-    const res = await fetch(`${BEZSVITLA_QUEUE_URL}?t=${Math.floor(Date.now() / 120_000)}`, {
+    const res = await fetch(`${baseUrl}?t=${Math.floor(Date.now() / 120_000)}`, {
       cache: "no-store",
       headers: {
         "User-Agent":
@@ -378,9 +381,11 @@ export async function fetchPowerSchedule(): Promise<PowerScheduleResponse | null
     isManualOverride = true;
   }
 
-  // Якщо GitHub-джерело e-svitlo повернуло порожній шаблон — пробуємо резервний парсер bezsvitla
+  // Якщо GitHub-джерело e-svitlo повернуло порожній шаблон — пробуємо резервні парсери bezsvitla та alerts.energy
   if (!today) {
-    today = await fetchBezsvitlaFallback(now, kyivNow.dateStr);
+    today =
+      (await fetchHtmlQueueFallback(BEZSVITLA_QUEUE_URL, now, kyivNow.dateStr)) ||
+      (await fetchHtmlQueueFallback(ALERTS_ENERGY_QUEUE_URL, now, kyivNow.dateStr));
   }
 
   // Якщо і резервний парсер не відповів, перевіряємо верифікований графік ВОЕ на поточну дату
