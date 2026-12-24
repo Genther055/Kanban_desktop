@@ -810,21 +810,26 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   </label>
                   <label className="text-xs text-zinc-500">
                     Дизайнер
-                    <input
-                      type="text"
-                      list="production-designers-list"
-                      placeholder="Оберіть або впишіть..."
+                    <select
                       value={newOrderDesigner}
                       onChange={(e) => setNewOrderDesigner(e.target.value)}
-                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
-                    />
-                    <datalist id="production-designers-list">
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900"
+                    >
+                      <option value="">— Оберіть дизайнера —</option>
+                      {newOrderDesigner &&
+                        !employees.some((e) => e.full_name === newOrderDesigner) && (
+                          <option value={newOrderDesigner}>
+                            {newOrderDesigner} (з наряду)
+                          </option>
+                        )}
                       {employees
                         .filter((e) => e.department === "design")
                         .map((e) => (
-                          <option key={e.id} value={e.full_name} />
+                          <option key={e.id} value={e.full_name}>
+                            {e.full_name}
+                          </option>
                         ))}
-                    </datalist>
+                    </select>
                   </label>
                 </div>
 
