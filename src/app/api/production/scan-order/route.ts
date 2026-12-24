@@ -3,6 +3,14 @@ import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
+let cachedWorkingModel: string | null = null;
+const FAST_FALLBACK_MODELS = [
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+];
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user || user.username !== "it_dev") {
@@ -47,70 +55,49 @@ export async function POST(request: Request) {
 }
 Випиши всі операції з розділів ДОПЕЧАТНЫЙ ПРОЦЕСС та ПОСЛЕПЕЧАТНЫЙ ПРОЦЕСС (або аналогічних). Якщо щось не видно — залиш порожнім рядком.`;
 
-    // Автоматично дізнаємося доступні для цього ключа моделі Gemini Flash
-    let modelNames: string[] = [
-      "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-2.0-flash-lite",
-      "gemini-1.5-flash-latest",
-      "gemini-1.5-flash",
-    ];
-    try {
-      const listRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
-      );
-      if (listRes.ok) {
-        const listData = (await listRes.json()) as {
-          models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
-        };
-        const available = (listData.models || [])
-          .filter(
-            (m) =>
-              m.name &&
-              (m.supportedGenerationMethods || []).includes("generateContent") &&
-              /gemini/i.test(m.name) &&
-              !/embedding|tts|imagen|veo|learnlm|aqa|robotics|thinking|audio|image/i.test(m.name)
-          )
-          .map((m) => String(m.name).replace(/^models\//, ""))
-          .sort((a, b) => {
-            const score = (n: string) =>
-              /2\.5-flash/i.test(n) ? 0 : /2\.0-flash/i.test(n) ? 1 : /flash/i.test(n) ? 2 : 3;
-            return score(a) - score(b);
-          });
-        if (available.length > 0) {
-          modelNames = Array.from(new Set([...available, ...modelNames]));
-        }
-      }
-    } catch {
-      // використовуємо резервний список
-    }
+    // Використовуємо закешовану робочу модель без зайвого запиту /models
+    let modelNames: string[] = cachedWorkingModel
+      ? [
+          cachedWorkingModel,
+          ...FAST_FALLBACK_MODELS.filter((m) => m !== cachedWorkingModel),
+        ]
+      : [...FAST_FALLBACK_MODELS];
 
     let res: Response | null = null;
     let lastStatus = 0;
 
     for (const model of modelNames) {
-      const attempt = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: mimeType, data: base64 } },
-                ],
+      let attempt: Response;
+      try {
+        attempt = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(9000),
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: mimeType, data: base64 } },
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: "application/json",
               },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-            },
-          }),
-        }
-      );
+            }),
+          }
+        );
+      } catch {
+        lastStatus = 504;
+        continue;
+      }
       lastStatus = attempt.status;
       if (attempt.ok) {
+        cachedWorkingModel = model;
         res = attempt;
         break;
       }
