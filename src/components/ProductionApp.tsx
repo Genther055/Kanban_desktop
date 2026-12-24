@@ -734,38 +734,72 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
             {showOrderForm && (
               <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3 shadow-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    placeholder="Номер наряду (напр. № 24-103)"
-                    value={newOrderName}
-                    onChange={(e) => setNewOrderName(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-zinc-200 text-sm"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Замовник"
-                    value={newOrderCustomer}
-                    onChange={(e) => setNewOrderCustomer(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-zinc-200 text-sm"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Тираж"
-                    value={newOrderAmount}
-                    onChange={(e) => setNewOrderAmount(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-zinc-200 text-sm"
-                  />
+                  <label className="text-xs text-zinc-500">
+                    Номер наряду
+                    <input
+                      type="text"
+                      placeholder="напр. № 24-103"
+                      value={newOrderName}
+                      onChange={(e) => setNewOrderName(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                    />
+                  </label>
+                  <label className="text-xs text-zinc-500">
+                    Замовник
+                    <input
+                      type="text"
+                      placeholder="Назва замовника"
+                      value={newOrderCustomer}
+                      onChange={(e) => setNewOrderCustomer(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                    />
+                  </label>
+                  <label className="text-xs text-zinc-500">
+                    Тираж
+                    <input
+                      type="number"
+                      placeholder="Кількість"
+                      value={newOrderAmount}
+                      onChange={(e) => setNewOrderAmount(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                    />
+                  </label>
                 </div>
-                <input
-                  type="text"
-                  placeholder="Назва продукції / опис"
-                  value={newOrderProduct}
-                  onChange={(e) => setNewOrderProduct(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm"
-                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="text-xs text-zinc-500 sm:col-span-2">
+                    Назва продукції / опис
+                    <input
+                      type="text"
+                      placeholder="Назва продукції..."
+                      value={newOrderProduct}
+                      onChange={(e) => setNewOrderProduct(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                    />
+                  </label>
+                  <label className="text-xs text-zinc-500">
+                    Дизайнер
+                    <input
+                      type="text"
+                      list="production-designers-list"
+                      placeholder="Оберіть або впишіть..."
+                      value={newOrderDesigner}
+                      onChange={(e) => setNewOrderDesigner(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
+                    />
+                    <datalist id="production-designers-list">
+                      {employees
+                        .filter((e) => e.department === "design")
+                        .map((e) => (
+                          <option key={e.id} value={e.full_name} />
+                        ))}
+                    </datalist>
+                  </label>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <label className="text-xs text-zinc-500">
-                    Старт
+                    Старт (дата прийому)
                     <input
                       type="date"
                       value={newOrderStart}
@@ -774,7 +808,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                     />
                   </label>
                   <label className="text-xs text-zinc-500">
-                    Дедлайн
+                    Дедлайн (дата здачі)
                     <input
                       type="date"
                       value={newOrderFinish}
