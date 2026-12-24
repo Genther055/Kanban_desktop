@@ -152,6 +152,10 @@ export async function POST(request: Request) {
         ? new Date(body.due_at).toISOString()
         : null;
 
+    const isOrder = body?.is_order === true;
+    const orderNumber = isOrder ? String(body?.order_number ?? "").trim() || null : null;
+    const orderQty = isOrder ? String(body?.order_qty ?? "").trim() || null : null;
+
     const isChainModeEarly = body?.assignment_mode === "chain";
     const parsedAssigneeIds: string[] = Array.isArray(body?.assigned_to_ids)
       ? body.assigned_to_ids
@@ -202,6 +206,13 @@ export async function POST(request: Request) {
         const chainState: TaskChainState = {
           steps: chainSteps,
           current_index: 0,
+          ...(isOrder
+            ? {
+                is_order: true,
+                order_number: orderNumber,
+                order_qty: orderQty,
+              }
+            : {}),
         };
 
         const [created] = await db.createTasks([

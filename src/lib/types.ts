@@ -186,6 +186,9 @@ export interface TaskChainStep {
 export interface TaskChainState {
   steps: TaskChainStep[];
   current_index: number;
+  is_order?: boolean;
+  order_number?: string | null;
+  order_qty?: string | null;
 }
 
 export interface TaskRecord {

@@ -115,6 +115,9 @@ export function TaskModal({
     "shared"
   );
   const [chainNotes, setChainNotes] = useState<Record<string, string>>({});
+  const [isOrder, setIsOrder] = useState(false);
+  const [orderNumber, setOrderNumber] = useState("");
+  const [orderQty, setOrderQty] = useState("");
   const [assigneeSearch, setAssigneeSearch] = useState("");
   const [assigneeDeptFilter, setAssigneeDeptFilter] = useState<string>("all");
   const [department, setDepartment] = useState<DepartmentId>(
@@ -390,6 +393,13 @@ export function TaskModal({
                 assignment_mode: targetIds.length > 1 ? assignmentMode : "shared",
                 ...(targetIds.length > 1 && assignmentMode === "chain"
                   ? { chain_notes: chainNotes }
+                  : {}),
+                ...(isOrder
+                  ? {
+                      is_order: true,
+                      order_number: orderNumber.trim() || null,
+                      order_qty: orderQty.trim() || null,
+                    }
                   : {}),
               }
             : {}),
@@ -1021,6 +1031,58 @@ export function TaskModal({
               </div>
             )}
           </div>
+
+          {currentUser.username === "it_dev" && mode !== "edit" && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-indigo-900">
+                  Тип задачі (прев&apos;ю ІТ розробника)
+                </span>
+                <div className="inline-flex rounded-lg bg-white border border-indigo-200 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsOrder(false)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                      !isOrder ? "bg-zinc-900 text-white" : "text-zinc-600"
+                    }`}
+                  >
+                    Звичайна
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOrder(true);
+                      setAssignmentMode("chain");
+                      setAssigneeDeptFilter("technologist");
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                      isOrder ? "bg-indigo-600 text-white" : "text-zinc-600"
+                    }`}
+                  >
+                    Замовлення
+                  </button>
+                </div>
+              </div>
+              {isOrder && (
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={orderNumber}
+                    onChange={(e) => setOrderNumber(e.target.value)}
+                    placeholder="Номер наряду (напр. 24-105)"
+                    className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <input
+                    type="text"
+                    value={orderQty}
+                    onChange={(e) => setOrderQty(e.target.value)}
+                    placeholder="Тираж (напр. 1000 шт)"
+                    className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           {(voice.error || aiVoice.error) && (
             <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
