@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { SEED_EMPLOYEES } from "@/lib/seed-employees";
 import {
   createInitialProductionState,
   getUnitPrice,
@@ -144,12 +145,15 @@ export async function GET() {
   }
 
   const [state, allUsers] = await Promise.all([loadState(), db.listUsers()]);
+  const seedPosMap = new Map(SEED_EMPLOYEES.map((e) => [e.username, e.position]));
   const employees = allUsers
     .filter((u) => u.is_active)
     .map((u) => ({
       id: u.id,
       full_name: u.full_name,
       department: u.department,
+      secondary_department: u.secondary_department ?? null,
+      position: u.position || seedPosMap.get(u.username) || "",
       username: u.username,
     }));
 

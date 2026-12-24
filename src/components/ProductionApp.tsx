@@ -32,6 +32,8 @@ interface EmployeeOption {
   id: string;
   full_name: string;
   department: string;
+  secondary_department?: string | null;
+  position?: string;
   username: string;
 }
 
@@ -282,6 +284,20 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
       },
     [employees, actingUserId, currentUserId, currentUserName]
   );
+
+  // Працівники, яким можна призначати виробничі операції в наряді
+  // (Виробництво, Рулонна етикетка, Технологія, Склад — без бухгалтерів, менеджерів, юриста, водіїв, дизайнерів)
+  const productionAssignees = useMemo(() => {
+    const allowedDepts = new Set(["production", "roll-label", "technologist", "warehouse"]);
+    return employees.filter(
+      (e) =>
+        e.username === "it_dev" ||
+        allowedDepts.has(e.department) ||
+        (e.secondary_department
+          ? e.secondary_department.split(",").some((d) => allowedDepts.has(d.trim()))
+          : false)
+    );
+  }, [employees]);
 
   const doneByOrderItem = useMemo(() => {
     const map = new Map<string, number>();
@@ -1015,11 +1031,12 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                               className="px-2 py-1 rounded-lg bg-white border border-zinc-200 text-[11px] text-zinc-700 max-w-[170px]"
                             >
                               <option value="">+ Відповідальний...</option>
-                              {employees
+                              {productionAssignees
                                 .filter((e) => !row.assigned_user_ids.includes(e.id))
                                 .map((e) => (
                                   <option key={e.id} value={e.id}>
                                     {e.full_name}
+                                    {e.position ? ` (${e.position})` : ""}
                                   </option>
                                 ))}
                             </select>
@@ -1409,11 +1426,12 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                 className="px-2 py-1 rounded-lg border border-zinc-200 bg-zinc-50 text-[11px] text-zinc-700 max-w-[140px]"
                               >
                                 <option value="">+ Хто робить...</option>
-                                {employees
+                                {productionAssignees
                                   .filter((e) => !assignedIds.includes(e.id))
                                   .map((e) => (
                                     <option key={e.id} value={e.id}>
                                       {e.full_name}
+                                      {e.position ? ` (${e.position})` : ""}
                                     </option>
                                   ))}
                               </select>
