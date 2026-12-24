@@ -312,6 +312,36 @@ export async function POST(request: Request) {
       const status = String(body.status || "pending") as OrderStatus;
       const order = state.orders.find((o) => o.id === orderId);
       if (order) order.status = status;
+    } else if (action === "update_order_designer") {
+      const orderId = String(body.order_id || "");
+      const designer = String(body.designer || "").trim();
+      const order = state.orders.find((o) => o.id === orderId);
+      if (order) order.designer = designer || undefined;
+    } else if (action === "add_print_items_from_order") {
+      const orderId = String(body.order_id || "");
+      const order = state.orders.find((o) => o.id === orderId);
+      if (order && order.print_rows && order.print_rows.length > 0) {
+        const newPrintItems = order.print_rows.map((p) => {
+          const label = [
+            `Друк: ${p.equipment || "Друк"}`,
+            p.paper_gsm ? `${p.paper_gsm} г/м` : "",
+            p.paper_size || "",
+            p.colors || "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          const sheets = Number(String(p.sheets_print || "").replace(/[^\d]/g, ""));
+          return {
+            id: crypto.randomUUID(),
+            order_id: order.id,
+            service_id: "custom",
+            service_name: label,
+            price: 0,
+            amount: sheets > 0 ? sheets : order.amount || 100,
+          };
+        });
+        order.items = [...newPrintItems, ...order.items];
+      }
     } else if (action === "update_item_assignees") {
       const orderId = String(body.order_id || "");
       const orderItemId = String(body.order_item_id || "");

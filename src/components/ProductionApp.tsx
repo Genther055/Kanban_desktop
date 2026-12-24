@@ -1166,6 +1166,57 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         <p className="text-xs text-zinc-500">
                           Замовник: {order.customer} · Тираж: {order.amount} · {order.date_start} → {order.date_finish}
                         </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                          <span className="text-zinc-500">Дизайнер:</span>
+                          <select
+                            value={order.designer || ""}
+                            disabled={busy}
+                            onChange={(e) =>
+                              sendAction(
+                                {
+                                  action: "update_order_designer",
+                                  order_id: order.id,
+                                  designer: e.target.value,
+                                },
+                                "Дизайнера оновлено"
+                              )
+                            }
+                            className="px-2 py-0.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800"
+                          >
+                            <option value="">— не вказано —</option>
+                            {order.designer &&
+                              !employees.some((e) => e.full_name === order.designer) && (
+                                <option value={order.designer}>{order.designer}</option>
+                              )}
+                            {employees
+                              .filter((e) => e.department === "design")
+                              .map((e) => (
+                                <option key={e.id} value={e.full_name}>
+                                  {e.full_name}
+                                </option>
+                              ))}
+                          </select>
+                          {order.print_rows &&
+                            order.print_rows.length > 0 &&
+                            !order.items.some((i) => i.service_name.startsWith("Друк:")) && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  sendAction(
+                                    {
+                                      action: "add_print_items_from_order",
+                                      order_id: order.id,
+                                    },
+                                    "Машини друку додано у процеси"
+                                  )
+                                }
+                                className="px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-100"
+                              >
+                                + Додати машини ({order.print_rows.length}) у процеси
+                              </button>
+                            )}
+                        </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <select

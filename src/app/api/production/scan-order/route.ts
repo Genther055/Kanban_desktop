@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     { "name": "назва операції", "amount": "к-ть" }
   ]
 }
-У "operations" об'єднай усі операції з prepress_ops та postpress_ops. Якщо поля порожні — залишай "".`;
+У "print_rows" ОБОВ'ЯЗКОВО випиши всі рядки з таблиці ПЕЧАТЬ (обладнання типу ДОМИНАНТ, РИЗОГРАФ, MINOLTA тощо). У "operations" об'єднай усі операції з prepress_ops та postpress_ops. Якщо поля порожні — залишай "".`;
 
     // Використовуємо закешовану робочу модель; список запитуємо лише один раз при холодному старті
     let modelNames: string[] = cachedWorkingModel
