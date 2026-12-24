@@ -55,6 +55,7 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
         o.name.toLowerCase().includes(q) ||
         o.customer.toLowerCase().includes(q) ||
         o.product.toLowerCase().includes(q) ||
+        (o.manager || "").toLowerCase().includes(q) ||
         (o.designer || "").toLowerCase().includes(q)
       );
     });
@@ -153,6 +154,9 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
                 totalPlan > 0
                   ? Math.min(100, Math.round((totalDone / totalPlan) * 100))
                   : 0;
+              const currentStep = order.items.find(
+                (i) => (doneByOrderItem.get(`${order.id}::${i.id}`) || 0) < i.amount
+              );
 
               return (
                 <div
@@ -170,9 +174,14 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
                         >
                           {meta.label}
                         </span>
+                        {order.manager && (
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-medium">
+                            Менеджер: {order.manager.split(" ")[0]}
+                          </span>
+                        )}
                         {order.designer && (
                           <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-medium">
-                            Дизайнер: {order.designer}
+                            Дизайнер: {order.designer.split(" ")[0]}
                           </span>
                         )}
                       </div>
@@ -182,6 +191,14 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
                       <p className="text-[11px] text-zinc-500">
                         Замовник: {order.customer} · Тираж: {order.amount} · Дедлайн: {order.date_finish}
                       </p>
+                      {currentStep && (
+                        <p className="text-[11px] text-indigo-700 font-semibold mt-0.5">
+                          Зараз на етапі: {currentStep.service_name}
+                          {currentStep.assigned_user_names?.length
+                            ? ` (${currentStep.assigned_user_names.map((n) => n.split(" ")[0]).join(", ")})`
+                            : ""}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right">
                       <span className="text-sm font-bold text-indigo-700">

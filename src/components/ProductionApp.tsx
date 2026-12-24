@@ -101,6 +101,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
       assigned_user_ids: string[];
     }>
   >([]);
+  const [newOrderManager, setNewOrderManager] = useState("");
   const [newOrderDesigner, setNewOrderDesigner] = useState("");
   const [newOrderMaterials, setNewOrderMaterials] = useState<MaterialItem[]>([]);
   const [newOrderPrintRows, setNewOrderPrintRows] = useState<PrintRow[]>([]);
@@ -813,7 +814,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="text-xs text-zinc-500 sm:col-span-2">
                     Назва продукції / опис
                     <input
@@ -823,6 +824,23 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                       onChange={(e) => setNewOrderProduct(e.target.value)}
                       className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm text-zinc-900"
                     />
+                  </label>
+                  <label className="text-xs text-zinc-500">
+                    Менеджер
+                    <select
+                      value={newOrderManager}
+                      onChange={(e) => setNewOrderManager(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900"
+                    >
+                      <option value="">— Оберіть менеджера —</option>
+                      {employees
+                        .filter((e) => e.department === "managers" && e.username !== "admin" && e.username !== "it_dev")
+                        .map((e) => (
+                          <option key={e.id} value={e.full_name}>
+                            {e.full_name}
+                          </option>
+                        ))}
+                    </select>
                   </label>
                   <label className="text-xs text-zinc-500">
                     Дизайнер
@@ -1156,6 +1174,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                           name: newOrderName,
                           customer: newOrderCustomer,
                           product: newOrderProduct,
+                          manager: newOrderManager,
                           designer: newOrderDesigner,
                           amount: Number(newOrderAmount),
                           date_start: newOrderStart,
@@ -1178,6 +1197,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         setNewOrderName("");
                         setNewOrderCustomer("");
                         setNewOrderProduct("");
+                        setNewOrderManager("");
                         setNewOrderDesigner("");
                         setNewOrderMaterials([]);
                         setNewOrderPrintRows([]);
@@ -1219,6 +1239,31 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                           Замовник: {order.customer} · Тираж: {order.amount} · {order.date_start} → {order.date_finish}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                          <span className="text-zinc-500">Менеджер:</span>
+                          <select
+                            value={order.manager || ""}
+                            disabled={busy}
+                            onChange={(e) =>
+                              sendAction(
+                                {
+                                  action: "update_order_manager",
+                                  order_id: order.id,
+                                  manager: e.target.value,
+                                },
+                                "Менеджера оновлено"
+                              )
+                            }
+                            className="px-2 py-0.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800"
+                          >
+                            <option value="">— не вказано —</option>
+                            {employees
+                              .filter((e) => e.department === "managers" && e.username !== "admin" && e.username !== "it_dev")
+                              .map((e) => (
+                                <option key={e.id} value={e.full_name}>
+                                  {e.full_name}
+                                </option>
+                              ))}
+                          </select>
                           <span className="text-zinc-500">Дизайнер:</span>
                           <select
                             value={order.designer || ""}

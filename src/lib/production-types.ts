@@ -94,6 +94,7 @@ export interface ProductionOrder {
   customer: string; // замовник (field_2)
   product: string; // назва продукції (field_1)
   amount: number; // загальний тираж
+  manager?: string;
   designer?: string;
   date_start: string;
   date_finish: string;

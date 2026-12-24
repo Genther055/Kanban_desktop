@@ -299,6 +299,7 @@ export async function POST(request: Request) {
         customer: customer || "—",
         product,
         amount,
+        manager: String(body.manager || "").trim() || undefined,
         designer: String(body.designer || "").trim() || undefined,
         date_start,
         date_finish,
@@ -339,6 +340,11 @@ export async function POST(request: Request) {
       const designer = String(body.designer || "").trim();
       const order = state.orders.find((o) => o.id === orderId);
       if (order) order.designer = designer || undefined;
+    } else if (action === "update_order_manager") {
+      const orderId = String(body.order_id || "");
+      const manager = String(body.manager || "").trim();
+      const order = state.orders.find((o) => o.id === orderId);
+      if (order) order.manager = manager || undefined;
     } else if (action === "add_print_items_from_order") {
       const orderId = String(body.order_id || "");
       const order = state.orders.find((o) => o.id === orderId);
