@@ -312,6 +312,22 @@ export async function POST(request: Request) {
       const status = String(body.status || "pending") as OrderStatus;
       const order = state.orders.find((o) => o.id === orderId);
       if (order) order.status = status;
+    } else if (action === "update_item_assignees") {
+      const orderId = String(body.order_id || "");
+      const orderItemId = String(body.order_item_id || "");
+      const rawIds = Array.isArray(body.assigned_user_ids)
+        ? Array.from(new Set(body.assigned_user_ids.map(String).filter(Boolean)))
+        : [];
+      const order = state.orders.find((o) => o.id === orderId);
+      const item = order?.items.find((i) => i.id === orderItemId);
+      if (item) {
+        const allUsers = await db.listUsers();
+        const userMap = new Map(allUsers.map((u) => [u.id, u.full_name]));
+        item.assigned_user_ids = rawIds;
+        item.assigned_user_names = rawIds
+          .map((id) => userMap.get(id))
+          .filter((n): n is string => Boolean(n));
+      }
     } else if (action === "delete_order") {
       const orderId = String(body.order_id || "");
       state.orders = state.orders.filter((o) => o.id !== orderId);

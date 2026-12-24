@@ -543,10 +543,13 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
               </p>
             </div>
 
-            {actingCategories.length === 0 ? (
+            {actingCategories.length === 0 &&
+            !state.orders.some((o) =>
+              o.items.some((i) => i.assigned_user_ids?.includes(actingEmployee.id))
+            ) ? (
               <div className="bg-white rounded-2xl border border-zinc-200 p-6 text-center text-sm text-zinc-600">
-                Для <strong>{actingEmployee.full_name}</strong> ще не призначено жодної категорії робіт.
-                Перейди у вкладку <strong>«Довідники»</strong> і постав галочки.
+                Для <strong>{actingEmployee.full_name}</strong> ще не призначено жодної категорії робіт або операції.
+                Перейди у вкладку <strong>«Довідники»</strong> або признач працівника в наряді.
               </div>
             ) : (
               <div className="space-y-3">
@@ -555,18 +558,22 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                     (o) =>
                       o.status !== "completed" &&
                       o.status !== "cancelled" &&
-                      o.items.some((item) =>
-                        actingCategories.includes(
-                          serviceCategoryMap.get(item.service_id) || ""
-                        )
+                      o.items.some(
+                        (item) =>
+                          item.assigned_user_ids?.includes(actingEmployee.id) ||
+                          actingCategories.includes(
+                            serviceCategoryMap.get(item.service_id) || ""
+                          )
                       )
                   )
                   .map((order) => {
                     const meta = ORDER_STATUS_META[order.status];
-                    const visibleItems = order.items.filter((item) =>
-                      actingCategories.includes(
-                        serviceCategoryMap.get(item.service_id) || ""
-                      )
+                    const visibleItems = order.items.filter(
+                      (item) =>
+                        item.assigned_user_ids?.includes(actingEmployee.id) ||
+                        actingCategories.includes(
+                          serviceCategoryMap.get(item.service_id) || ""
+                        )
                     );
                     return (
                       <div
@@ -1184,24 +1191,135 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                       <span className="font-semibold">{pct}%</span>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 pt-1">
+                    <div className="divide-y divide-zinc-100 border-t border-zinc-100 pt-2">
                       {order.items.map((item) => {
                         const done = doneByOrderItem.get(`${order.id}::${item.id}`) || 0;
+                        const rem = Math.max(0, item.amount - done);
+                        const inputKey = `ord::${order.id}::${item.id}`;
+                        const assignedIds = item.assigned_user_ids || [];
                         return (
-                          <span
+                          <div
                             key={item.id}
-                            className="text-xs px-2.5 py-1 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-700"
+                            className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                           >
-                            {item.service_name}: <strong>{done}</strong>/{item.amount}
-                            {item.assigned_user_names &&
-                              item.assigned_user_names.length > 0 && (
-                                <span className="ml-1.5 text-indigo-700 font-medium">
-                                  ({item.assigned_user_names
-                                    .map((n) => n.split(" ")[0])
-                                    .join(", ")})
-                                </span>
-                              )}
-                          </span>
+                            <div className="min-w-[180px] flex-1">
+                              <span className="font-semibold text-zinc-800">
+                                {item.service_name}
+                              </span>{" "}
+                              <span className="text-zinc-500">
+                                — <strong>{done}</strong>/{item.amount}
+                                {rem > 0 ? (
+                                  <span className="text-amber-700 ml-1">
+                                    (зал. {rem})
+                                  </span>
+                                ) : (
+                                  <span className="text-emerald-700 ml-1 font-semibold">
+                                    ✓
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+
+                            {/* Responsible employees */}
+                            <div className="flex flex-wrap items-center gap-1">
+                              {assignedIds.map((uid) => {
+                                const emp = employees.find((e) => e.id === uid);
+                                if (!emp) return null;
+                                return (
+                                  <button
+                                    key={uid}
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      sendAction({
+                                        action: "update_item_assignees",
+                                        order_id: order.id,
+                                        order_item_id: item.id,
+                                        assigned_user_ids: assignedIds.filter(
+                                          (id) => id !== uid
+                                        ),
+                                      })
+                                    }
+                                    className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-100"
+                                    title="Прибрати відповідального"
+                                  >
+                                    {emp.full_name.split(" ")[0]} ×
+                                  </button>
+                                );
+                              })}
+                              <select
+                                value=""
+                                disabled={busy}
+                                onChange={(e) => {
+                                  const uid = e.target.value;
+                                  if (!uid || assignedIds.includes(uid)) return;
+                                  sendAction({
+                                    action: "update_item_assignees",
+                                    order_id: order.id,
+                                    order_item_id: item.id,
+                                    assigned_user_ids: [...assignedIds, uid],
+                                  });
+                                }}
+                                className="px-2 py-1 rounded-lg border border-zinc-200 bg-zinc-50 text-[11px] text-zinc-700 max-w-[140px]"
+                              >
+                                <option value="">+ Хто робить...</option>
+                                {employees
+                                  .filter((e) => !assignedIds.includes(e.id))
+                                  .map((e) => (
+                                    <option key={e.id} value={e.id}>
+                                      {e.full_name}
+                                    </option>
+                                  ))}
+                              </select>
+                            </div>
+
+                            {/* Quick log completed qty */}
+                            {rem > 0 && (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={rem}
+                                  placeholder={`1..${rem}`}
+                                  value={qtyInputs[inputKey] || ""}
+                                  onChange={(e) =>
+                                    setQtyInputs((prev) => ({
+                                      ...prev,
+                                      [inputKey]: e.target.value,
+                                    }))
+                                  }
+                                  className="w-20 px-2 py-1 rounded-lg border border-zinc-300 text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    const val = Number(qtyInputs[inputKey]);
+                                    const ok = await sendAction(
+                                      {
+                                        action: "log_work",
+                                        order_id: order.id,
+                                        order_item_id: item.id,
+                                        amount: val,
+                                        user_id: actingEmployee.id,
+                                        user_name: actingEmployee.full_name,
+                                      },
+                                      `Зараховано ${val} шт`
+                                    );
+                                    if (ok) {
+                                      setQtyInputs((prev) => ({
+                                        ...prev,
+                                        [inputKey]: "",
+                                      }));
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-semibold"
+                                >
+                                  Записати
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
