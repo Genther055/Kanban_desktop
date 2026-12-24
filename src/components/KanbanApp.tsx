@@ -31,6 +31,7 @@ import {
   FileSpreadsheet,
   Inbox,
   Factory,
+  Package,
 } from "lucide-react";
 import {
   COLUMNS,
@@ -71,6 +72,7 @@ import { OnboardingTour } from "./OnboardingTour";
 import { ArchiveModal } from "./ArchiveModal";
 import { AdminChatModal } from "./AdminChatModal";
 import { DailyReportModal } from "./DailyReportModal";
+import { OrdersTrackerModal } from "./OrdersTrackerModal";
 
 function normalizeSearchText(raw: string): string {
   const map: Record<string, string> = {
@@ -138,6 +140,7 @@ export function KanbanApp() {
   const [showGuide, setShowGuide] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
   const [showDailyReport, setShowDailyReport] = useState(false);
+  const [showOrdersTracker, setShowOrdersTracker] = useState(false);
   const [showAdminChat, setShowAdminChat] = useState(false);
   const [chatInitialThreadId, setChatInitialThreadId] = useState<string | null>(
     null
@@ -903,6 +906,18 @@ export function KanbanApp() {
               <History className="w-4 h-4" />
             </button>
 
+            {user.username === "it_dev" && (
+              <button
+                type="button"
+                onClick={() => setShowOrdersTracker(true)}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition"
+                title="Переглянути стадії замовлень (прев'ю ІТ розробника)"
+              >
+                <Package className="w-3 h-3 shrink-0" />
+                <span>Замовлення</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -1149,6 +1164,18 @@ export function KanbanApp() {
                 </span>
               )}
             </button>
+
+            {user.username === "it_dev" && (
+              <button
+                type="button"
+                onClick={() => setShowOrdersTracker(true)}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition"
+                title="Переглянути стадії замовлень (прев'ю ІТ розробника)"
+              >
+                <Package className="w-3 h-3 shrink-0" />
+                <span>Замовлення</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1887,6 +1914,10 @@ export function KanbanApp() {
           currentUserId={user.id}
           onClose={() => setShowTeamPresence(false)}
         />
+      )}
+
+      {showOrdersTracker && user.username === "it_dev" && (
+        <OrdersTrackerModal onClose={() => setShowOrdersTracker(false)} />
       )}
 
       {showSupport && (
