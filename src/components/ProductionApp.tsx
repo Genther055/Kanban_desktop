@@ -443,7 +443,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
         ];
 
   return (
-    <main className="min-h-screen bg-[#f4f5f7] p-3 sm:p-6">
+    <main className="min-h-dvh bg-transparent p-3 sm:p-6 pb-12">
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 bg-zinc-900 text-white px-4 py-2.5 rounded-xl text-sm shadow-lg">
           {toast}
@@ -597,20 +597,6 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
         {/* === TAB 1: EMPLOYEE CABINET === */}
         {tab === "cabinet" && (
           <section className="space-y-4">
-            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-semibold text-emerald-700 uppercase">
-                  Зароблено сьогодні ({actingEmployee.full_name})
-                </p>
-                <p className="text-2xl font-bold text-emerald-900">
-                  {todayEarnedForActing.toFixed(2)} ₴
-                </p>
-              </div>
-              <p className="text-xs text-emerald-800 max-w-md">
-                Логіка старого проєкту: працівник бачить <strong>лише активні наряди</strong> з операціями своїх категорій. Ввів штуки → перевірився залишок → статус замовлення оновився автоматично.
-              </p>
-            </div>
-
             {actingCategories.length === 0 &&
             !state.orders.some((o) =>
               o.items.some((i) => i.assigned_user_ids?.includes(actingEmployee.id))
@@ -652,24 +638,32 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         key={order.id}
                         className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-sm space-y-3"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold text-zinc-900">
+                              <span className="text-base font-bold text-zinc-900">
                                 {order.name}
                               </span>
                               <span
-                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${meta.bg} ${meta.text} ${meta.border}`}
+                                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${meta.bg} ${meta.text} ${meta.border}`}
                               >
                                 {meta.label}
                               </span>
                             </div>
-                            <p className="text-sm text-zinc-800 mt-0.5">
+                            <p className="text-base font-semibold text-zinc-900">
                               {order.product}
                             </p>
-                            <p className="text-xs text-zinc-500">
-                              Замовник: {order.customer} · Тираж: {order.amount} · Дедлайн: {order.date_finish}
+                            <p className="text-sm text-zinc-600">
+                              Замовник: {order.customer} · Тираж: {order.amount}
                             </p>
+                          </div>
+                          <div className="px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 shrink-0">
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-rose-600">
+                              Строк здачі
+                            </div>
+                            <div className="text-base sm:text-lg font-extrabold">
+                              {order.date_finish}
+                            </div>
                           </div>
                         </div>
 
@@ -693,7 +687,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                     {item.service_name}
                                   </div>
                                   <div className="text-sm text-zinc-600">
-                                    Ціна: {item.price.toFixed(2)} ₴/шт · Зроблено:{" "}
+                                    Зроблено:{" "}
                                     <strong className="text-zinc-900">{done}</strong> з{" "}
                                     {item.amount} · Залишок:{" "}
                                     <strong className={rem === 0 ? "text-emerald-700" : "text-amber-700"}>
