@@ -408,6 +408,15 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     URL.revokeObjectURL(url);
   };
 
+  const isViewingAsAdmin =
+    actingEmployee.username === "it_dev" || actingEmployee.username === "admin";
+
+  useEffect(() => {
+    if (!isViewingAsAdmin && tab !== "cabinet" && tab !== "shifts") {
+      setTab("cabinet");
+    }
+  }, [isViewingAsAdmin, tab]);
+
   if (loading || !state) {
     return (
       <main className="min-h-screen bg-[#f4f5f7] flex items-center justify-center p-6">
@@ -418,15 +427,6 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
       </main>
     );
   }
-
-  const isViewingAsAdmin =
-    actingEmployee.username === "it_dev" || actingEmployee.username === "admin";
-
-  useEffect(() => {
-    if (!isViewingAsAdmin && tab !== "cabinet" && tab !== "shifts") {
-      setTab("cabinet");
-    }
-  }, [isViewingAsAdmin, tab]);
 
   const tabs: Array<{ id: TabKey; label: string; icon: React.ElementType }> =
     isViewingAsAdmin
