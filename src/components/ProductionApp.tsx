@@ -413,7 +413,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     actingEmployee.username === "it_dev" || actingEmployee.username === "admin";
 
   useEffect(() => {
-    if (!isViewingAsAdmin && tab !== "cabinet" && tab !== "shifts") {
+    if (!isViewingAsAdmin && tab !== "cabinet") {
       setTab("cabinet");
     }
   }, [isViewingAsAdmin, tab]);
@@ -434,14 +434,10 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
       ? [
           { id: "cabinet", label: "Кабінет працівника", icon: UserCheck },
           { id: "orders", label: "Наряди / Замовлення", icon: ClipboardList },
-          { id: "shifts", label: "Табель (Прихід/Ухід)", icon: Clock },
           { id: "stats", label: "Статистика + Excel", icon: FileSpreadsheet },
           { id: "settings", label: "Довідники", icon: Settings },
         ]
-      : [
-          { id: "cabinet", label: "Кабінет працівника", icon: UserCheck },
-          { id: "shifts", label: "Табель (Прихід/Ухід)", icon: Clock },
-        ];
+      : [{ id: "cabinet", label: "Кабінет працівника", icon: UserCheck }];
 
   return (
     <main className="min-h-dvh bg-transparent p-3 sm:p-6 pb-12">
@@ -527,48 +523,6 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                 </button>
               )}
             </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {activeShiftForActing ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  sendAction(
-                    {
-                      action: "clock_out",
-                      user_id: actingEmployee.id,
-                      user_name: actingEmployee.full_name,
-                    },
-                    `Зміну завершено (${actingEmployee.full_name})`
-                  )
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-semibold"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Завершити зміну (з {activeShiftForActing.time_start})
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  sendAction(
-                    {
-                      action: "clock_in",
-                      user_id: actingEmployee.id,
-                      user_name: actingEmployee.full_name,
-                    },
-                    `Зміну розпочато (${actingEmployee.full_name})`
-                  )
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                Почати зміну (Прихід)
-              </button>
-            )}
           </div>
         </div>
 
