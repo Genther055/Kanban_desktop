@@ -27,6 +27,7 @@ import {
   ProductionState,
 } from "@/lib/production-types";
 import { compressImageForScan } from "@/lib/compress-image";
+import { DEPARTMENTS, DepartmentId } from "@/lib/types";
 
 interface EmployeeOption {
   id: string;
@@ -1951,30 +1952,67 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
-                  {employees.map((emp) => {
-                    const assigned = state.employee_categories[emp.id] || [];
+                  {[
+                    ...DEPARTMENTS.filter((d) =>
+                      ["production", "roll-label", "technologist", "warehouse"].includes(d.id)
+                    ),
+                    ...DEPARTMENTS.filter(
+                      (d) =>
+                        !["production", "roll-label", "technologist", "warehouse"].includes(
+                          d.id
+                        )
+                    ),
+                  ].map((dept) => {
+                    const deptEmps = employees.filter(
+                      (e) => e.department === (dept.id as DepartmentId)
+                    );
+                    if (deptEmps.length === 0) return null;
                     return (
-                      <tr key={emp.id}>
-                        <td className="py-2 pr-3 font-medium text-zinc-800 whitespace-nowrap">
-                          {emp.full_name}
-                        </td>
-                        {state.categories.map((c) => (
-                          <td key={c.id} className="py-2 px-2 text-center">
-                            <input
-                              type="checkbox"
-                              checked={assigned.includes(c.id)}
-                              onChange={() =>
-                                sendAction({
-                                  action: "toggle_employee_category",
-                                  user_id: emp.id,
-                                  category_id: c.id,
-                                })
-                              }
-                              className="w-4 h-4 accent-indigo-600 cursor-pointer"
+                      <React.Fragment key={dept.id}>
+                        <tr className="bg-zinc-100/80">
+                          <td
+                            colSpan={state.categories.length + 1}
+                            className="py-2 px-2 font-bold text-zinc-800 text-xs"
+                          >
+                            <span
+                              className="inline-block w-2.5 h-2.5 rounded-full mr-2"
+                              style={{ backgroundColor: dept.color }}
                             />
+                            {dept.name} ({deptEmps.length})
                           </td>
-                        ))}
-                      </tr>
+                        </tr>
+                        {deptEmps.map((emp) => {
+                          const assigned = state.employee_categories[emp.id] || [];
+                          return (
+                            <tr key={emp.id}>
+                              <td className="py-2 pr-3 pl-4 font-medium text-zinc-800 whitespace-nowrap">
+                                {emp.full_name}
+                                {emp.position && (
+                                  <span className="ml-1.5 text-[11px] text-zinc-400 font-normal">
+                                    ({emp.position})
+                                  </span>
+                                )}
+                              </td>
+                              {state.categories.map((c) => (
+                                <td key={c.id} className="py-2 px-2 text-center">
+                                  <input
+                                    type="checkbox"
+                                    checked={assigned.includes(c.id)}
+                                    onChange={() =>
+                                      sendAction({
+                                        action: "toggle_employee_category",
+                                        user_id: emp.id,
+                                        category_id: c.id,
+                                      })
+                                    }
+                                    className="w-4 h-4 accent-indigo-600 cursor-pointer"
+                                  />
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
