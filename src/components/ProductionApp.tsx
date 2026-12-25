@@ -658,11 +658,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                         />
                                       </div>
                                     </>
-                                  ) : (
-                                    <div className="text-xs text-zinc-500">
-                                      Введіть фактично виконану кількість
-                                    </div>
-                                  )}
+                                  ) : null}
                                 </div>
 
                                 {rem > 0 ? (
