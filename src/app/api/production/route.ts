@@ -197,9 +197,15 @@ export async function POST(request: Request) {
         .reduce((acc, s) => acc + s.amount, 0);
       const remaining = Math.max(0, item.amount - alreadyDone);
 
-      if (amount < 1 || amount > remaining) {
+      if (amount < 1) {
         return NextResponse.json(
-          { error: `Вкажіть кількість від 1 до ${remaining}` },
+          { error: "Вкажіть кількість більше 0" },
+          { status: 400 }
+        );
+      }
+      if (amount > remaining) {
+        return NextResponse.json(
+          { error: "Кількість перевищує плановий ліміт. Зверніться до технолога!" },
           { status: 400 }
         );
       }

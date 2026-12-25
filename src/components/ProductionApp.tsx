@@ -641,20 +641,28 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                   <div className="text-base font-bold text-zinc-900">
                                     {item.service_name}
                                   </div>
-                                  <div className="text-sm text-zinc-600">
-                                    Зроблено:{" "}
-                                    <strong className="text-zinc-900">{done}</strong> з{" "}
-                                    {item.amount} · Залишок:{" "}
-                                    <strong className={rem === 0 ? "text-emerald-700" : "text-amber-700"}>
-                                      {rem}
-                                    </strong>
-                                  </div>
-                                  <div className="w-full max-w-xs h-2 bg-zinc-100 rounded-full overflow-hidden">
-                                    <div
-                                      className="h-full bg-emerald-500"
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
+                                  {isViewingAsAdmin ? (
+                                    <>
+                                      <div className="text-sm text-zinc-600">
+                                        Зроблено:{" "}
+                                        <strong className="text-zinc-900">{done}</strong> з{" "}
+                                        {item.amount} · Залишок:{" "}
+                                        <strong className={rem === 0 ? "text-emerald-700" : "text-amber-700"}>
+                                          {rem}
+                                        </strong>
+                                      </div>
+                                      <div className="w-full max-w-xs h-2 bg-zinc-100 rounded-full overflow-hidden">
+                                        <div
+                                          className="h-full bg-emerald-500"
+                                          style={{ width: `${pct}%` }}
+                                        />
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <div className="text-xs text-zinc-500">
+                                      Введіть фактично виконану кількість
+                                    </div>
+                                  )}
                                 </div>
 
                                 {rem > 0 ? (
@@ -689,8 +697,8 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                       inputMode="numeric"
                                       enterKeyHint="done"
                                       min={1}
-                                      max={rem}
-                                      placeholder={`1..${rem}`}
+                                      max={isViewingAsAdmin ? rem : undefined}
+                                      placeholder={isViewingAsAdmin ? `1..${rem}` : "Кількість"}
                                       value={qtyInputs[inputKey] || ""}
                                       onChange={(e) =>
                                         setQtyInputs((prev) => ({
