@@ -419,13 +419,28 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     );
   }
 
-  const tabs: Array<{ id: TabKey; label: string; icon: React.ElementType }> = [
-    { id: "cabinet", label: "Кабінет працівника", icon: UserCheck },
-    { id: "orders", label: "Наряди / Замовлення", icon: ClipboardList },
-    { id: "shifts", label: "Табель (Прихід/Ухід)", icon: Clock },
-    { id: "stats", label: "Статистика + Excel", icon: FileSpreadsheet },
-    { id: "settings", label: "Довідники", icon: Settings },
-  ];
+  const isViewingAsAdmin =
+    actingEmployee.username === "it_dev" || actingEmployee.username === "admin";
+
+  useEffect(() => {
+    if (!isViewingAsAdmin && tab !== "cabinet" && tab !== "shifts") {
+      setTab("cabinet");
+    }
+  }, [isViewingAsAdmin, tab]);
+
+  const tabs: Array<{ id: TabKey; label: string; icon: React.ElementType }> =
+    isViewingAsAdmin
+      ? [
+          { id: "cabinet", label: "Кабінет працівника", icon: UserCheck },
+          { id: "orders", label: "Наряди / Замовлення", icon: ClipboardList },
+          { id: "shifts", label: "Табель (Прихід/Ухід)", icon: Clock },
+          { id: "stats", label: "Статистика + Excel", icon: FileSpreadsheet },
+          { id: "settings", label: "Довідники", icon: Settings },
+        ]
+      : [
+          { id: "cabinet", label: "Кабінет працівника", icon: UserCheck },
+          { id: "shifts", label: "Табель (Прихід/Ухід)", icon: Clock },
+        ];
 
   return (
     <main className="min-h-screen bg-[#f4f5f7] p-3 sm:p-6">
@@ -496,8 +511,20 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
               ))}
             </select>
             <span className="text-xs text-zinc-500">
-              (категорій:{" "}
-              <strong className="text-zinc-800">{actingCategories.length}</strong>)
+              {isViewingAsAdmin ? (
+                <>
+                  (категорій:{" "}
+                  <strong className="text-zinc-800">{actingCategories.length}</strong>)
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActingUserId(currentUserId)}
+                  className="px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold hover:bg-amber-100"
+                >
+                  Режим працівника · Повернутися до ІТ розробника
+                </button>
+              )}
             </span>
           </div>
 
@@ -599,23 +626,27 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                     (o) =>
                       o.status !== "completed" &&
                       o.status !== "cancelled" &&
-                      o.items.some(
-                        (item) =>
-                          item.assigned_user_ids?.includes(actingEmployee.id) ||
-                          actingCategories.includes(
-                            serviceCategoryMap.get(item.service_id) || ""
-                          )
-                      )
+                      o.items.some((item) => {
+                        const assigned = item.assigned_user_ids || [];
+                        if (assigned.length > 0) {
+                          return assigned.includes(actingEmployee.id);
+                        }
+                        return actingCategories.includes(
+                          serviceCategoryMap.get(item.service_id) || ""
+                        );
+                      })
                   )
                   .map((order) => {
                     const meta = ORDER_STATUS_META[order.status];
-                    const visibleItems = order.items.filter(
-                      (item) =>
-                        item.assigned_user_ids?.includes(actingEmployee.id) ||
-                        actingCategories.includes(
-                          serviceCategoryMap.get(item.service_id) || ""
-                        )
-                    );
+                    const visibleItems = order.items.filter((item) => {
+                      const assigned = item.assigned_user_ids || [];
+                      if (assigned.length > 0) {
+                        return assigned.includes(actingEmployee.id);
+                      }
+                      return actingCategories.includes(
+                        serviceCategoryMap.get(item.service_id) || ""
+                      );
+                    });
                     return (
                       <div
                         key={order.id}
