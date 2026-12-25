@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ExternalLink, Loader2, Package, Search, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, ExternalLink, Loader2, Package, Search, X } from "lucide-react";
 import {
   ORDER_STATUS_META,
   ProductionState,
@@ -12,6 +12,7 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("active");
+  const [personFilter, setPersonFilter] = useState<string>("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +42,16 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
     return map;
   }, [state]);
 
+  const peopleInOrders = useMemo(() => {
+    if (!state) return [];
+    const set = new Set<string>();
+    for (const o of state.orders) {
+      if (o.manager) set.add(o.manager);
+      if (o.designer) set.add(o.designer);
+    }
+    return Array.from(set).sort();
+  }, [state]);
+
   const filteredOrders = useMemo(() => {
     if (!state) return [];
     const q = query.trim().toLowerCase();
@@ -48,6 +59,13 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
       if (statusFilter === "active") {
         if (o.status === "completed" || o.status === "cancelled") return false;
       } else if (statusFilter !== "all" && o.status !== statusFilter) {
+        return false;
+      }
+      if (
+        personFilter !== "all" &&
+        o.manager !== personFilter &&
+        o.designer !== personFilter
+      ) {
         return false;
       }
       if (!q) return true;
@@ -59,7 +77,7 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
         (o.designer || "").toLowerCase().includes(q)
       );
     });
-  }, [state, query, statusFilter]);
+  }, [state, query, statusFilter, personFilter]);
 
   return (
     <div
@@ -117,6 +135,18 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
               className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
+          <select
+            value={personFilter}
+            onChange={(e) => setPersonFilter(e.target.value)}
+            className="px-2.5 py-1.5 rounded-xl bg-white border border-zinc-200 text-xs font-medium text-zinc-700 max-w-[180px]"
+          >
+            <option value="all">Усі менеджери / дизайнери</option>
+            {peopleInOrders.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -214,36 +244,60 @@ export function OrdersTrackerModal({ onClose }: { onClose: () => void }) {
                     />
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {order.items.map((item) => {
+                  {/* Left-to-Right Pipeline */}
+                  <div className="flex items-stretch gap-1.5 overflow-x-auto pb-1.5 pt-0.5">
+                    {order.items.map((item, idx) => {
                       const done =
                         doneByOrderItem.get(`${order.id}::${item.id}`) || 0;
                       const isDone = done >= item.amount;
+                      const isCurrent = currentStep?.id === item.id;
                       const isStarted = done > 0 && !isDone;
                       return (
-                        <span
-                          key={item.id}
-                          className={`text-[11px] px-2 py-1 rounded-lg border ${
-                            isDone
-                              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                              : isStarted
-                                ? "bg-blue-50 border-blue-200 text-blue-800"
-                                : "bg-zinc-50 border-zinc-200 text-zinc-700"
-                          }`}
-                        >
-                          {item.service_name}:{" "}
-                          <strong>
-                            {done}/{item.amount}
-                          </strong>
-                          {item.assigned_user_names &&
-                            item.assigned_user_names.length > 0 && (
-                              <span className="ml-1 opacity-80">
-                                ({item.assigned_user_names
-                                  .map((n) => n.split(" ")[0])
-                                  .join(", ")})
+                        <React.Fragment key={item.id}>
+                          <div
+                            className={`shrink-0 min-w-[138px] max-w-[185px] rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 ${
+                              isDone
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                                : isCurrent || isStarted
+                                  ? "bg-blue-50 border-blue-400 text-blue-950 ring-2 ring-blue-200/70"
+                                  : "bg-zinc-50 border-zinc-200 text-zinc-600"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-1">
+                              <span className="text-[11px] font-bold leading-tight line-clamp-2">
+                                {idx + 1}. {item.service_name}
                               </span>
-                            )}
-                        </span>
+                              {isDone ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                              ) : isCurrent || isStarted ? (
+                                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse shrink-0 mt-1" />
+                              ) : (
+                                <Circle className="w-3 h-3 text-zinc-300 shrink-0 mt-0.5" />
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-1 text-[10px]">
+                              <span className="font-semibold">
+                                {done}/{item.amount}
+                              </span>
+                              {item.assigned_user_names &&
+                              item.assigned_user_names.length > 0 ? (
+                                <span className="truncate font-medium opacity-85">
+                                  {item.assigned_user_names
+                                    .map((n) => n.split(" ")[0])
+                                    .join(", ")}
+                                </span>
+                              ) : (
+                                <span className="opacity-50">—</span>
+                              )}
+                            </div>
+                          </div>
+                          {idx < order.items.length - 1 && (
+                            <div className="flex items-center shrink-0 text-zinc-300">
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </div>
+                          )}
+                        </React.Fragment>
                       );
                     })}
                   </div>
