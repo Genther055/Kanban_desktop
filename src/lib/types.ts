@@ -6,7 +6,8 @@ export type DepartmentId =
   | "production"
   | "roll-label"
   | "accounting"
-  | "warehouse";
+  | "warehouse"
+  | "it";
 
 export interface Department {
   id: DepartmentId;
@@ -81,6 +82,14 @@ export const DEPARTMENTS: Department[] = [
     color: "#ea580c",
     badgeBg: "bg-orange-100",
     badgeText: "text-orange-800",
+  },
+  {
+    id: "it",
+    name: "IT",
+    shortName: "IT",
+    color: "#4f46e5",
+    badgeBg: "bg-indigo-100",
+    badgeText: "text-indigo-800",
   },
 ];
 
