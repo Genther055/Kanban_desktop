@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { notifyChatMessage } from "@/lib/notifications";
+import { notifyTaskComment } from "@/lib/notifications";
 
 export async function GET(
   _req: NextRequest,
@@ -65,21 +65,13 @@ export async function POST(
     });
 
     if (recipientId && recipientId !== current.id) {
-      await db.createNotification({
-        user_id: recipientId,
-        task_id: id,
-        title: `💬 ${current.full_name} у задачі «${task.title}»`,
-        body,
-      });
-
-      notifyChatMessage({
-        senderId: current.id,
+      notifyTaskComment({
+        recipientUserId: recipientId,
+        taskId: id,
+        taskTitle: task.title,
         senderName: current.full_name,
-        senderRole: current.role,
-        senderDepartment: current.department,
-        threadUserId: recipientId,
-        text: `[Задача: ${task.title}] ${body}`,
-      }).catch((e) => console.error("notifyChatMessage error:", e));
+        text: body,
+      }).catch((e) => console.error("notifyTaskComment error:", e));
     }
 
     return NextResponse.json({ comment }, { status: 201 });

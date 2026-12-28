@@ -332,6 +332,48 @@ export async function sendTestNotification(userId: string): Promise<{
  * Перевіряє, чи до вимкнення або увімкнення світла залишилось 10–15 хв (вікно 5–15 хв),
  * і одноразово розсилає Push + внутрішнє сповіщення всім активним працівникам.
  */
+export async function notifyTaskComment(params: {
+  recipientUserId: string;
+  taskId: string;
+  taskTitle: string;
+  senderName: string;
+  text: string;
+}): Promise<void> {
+  const title = `💬 ${params.senderName} у задачі «${params.taskTitle}»`;
+  const preview =
+    params.text.length > 140 ? `${params.text.slice(0, 140)}...` : params.text;
+
+  await db.createNotification({
+    user_id: params.recipientUserId,
+    task_id: params.taskId,
+    title,
+    body: preview,
+  });
+
+  if (ensureVapid()) {
+    const subs = await db.getPushSubscriptionsForUser(params.recipientUserId);
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            JSON.stringify({
+              title,
+              body: preview,
+              url: `/?task=${params.taskId}`,
+            })
+          );
+        } catch (err) {
+          console.error("WebPush error (task comment):", err);
+        }
+      })
+    );
+  }
+}
+
 export async function checkAndBroadcastPowerAlert(
   schedule: PowerScheduleResponse
 ): Promise<{
