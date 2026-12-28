@@ -109,6 +109,25 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   const [newOrderPrepress, setNewOrderPrepress] = useState<ProcessStepItem[]>([]);
   const [newOrderPostpress, setNewOrderPostpress] = useState<ProcessStepItem[]>([]);
   const [scanningOrder, setScanningOrder] = useState(false);
+  const [cardScanOpen, setCardScanOpen] = useState(false);
+  const [cardScanInput, setCardScanInput] = useState("");
+  const [cardScanError, setCardScanError] = useState<string | null>(null);
+  const [verifiedOperator, setVerifiedOperator] = useState<string | null>(null);
+
+  function handleCardScanSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const code = cardScanInput.trim();
+    if (!code) return;
+    if (code.endsWith("1045")) {
+      setVerifiedOperator("Шиндирук В.Д.");
+      setCardScanOpen(false);
+      setCardScanInput("");
+      setCardScanError(null);
+    } else {
+      setCardScanError(`Картку «${code}» не розпізнано (очікується код ...1045)`);
+      setCardScanInput("");
+    }
+  }
 
   async function handleScanOrderPhoto(file: File | null) {
     if (!file || !state) return;
@@ -465,6 +484,24 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {verifiedOperator ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                Оператор: {verifiedOperator}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setCardScanError(null);
+                  setCardScanInput("");
+                  setCardScanOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs"
+              >
+                Сканувати картку
+              </button>
+            )}
+
             <button
               type="button"
               disabled={busy}
@@ -1979,6 +2016,50 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
           </section>
         )}
       </div>
+
+      {cardScanOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleCardScanSubmit}
+            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-4"
+          >
+            <div>
+              <h3 className="text-base font-bold text-zinc-900">
+                Сканування картки працівника
+              </h3>
+              <p className="text-xs text-zinc-500 mt-1">
+                Проскануйте штрих-код сканером або введіть код вручну та натисніть Enter.
+              </p>
+            </div>
+            <input
+              type="text"
+              autoFocus
+              value={cardScanInput}
+              onChange={(e) => setCardScanInput(e.target.value)}
+              placeholder="Очікую штрих-код..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {cardScanError && (
+              <p className="text-xs text-rose-600 font-medium">{cardScanError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCardScanOpen(false)}
+                className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
+              >
+                Скасувати
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+              >
+                Підтвердити
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }
