@@ -1024,29 +1024,49 @@ export function TaskModal({
                   Поки немає повідомлень. Напишіть перше нижче.
                 </div>
               ) : (
-                <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
-                  {comments.map((c) => (
-                    <div
-                      key={c.id}
-                      className="rounded-lg bg-white border border-slate-200/80 px-3 py-2 text-sm"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1">
-                        <span className="font-semibold text-slate-700">
-                          {c.author_name}
-                          {c.recipient_name && (
-                            <span className="font-normal text-blue-600">
-                              {" "}
-                              → {c.recipient_name}
-                            </span>
+                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                  {comments.map((c) => {
+                    const isMine = c.author_id === currentUser.id;
+                    return (
+                      <div
+                        key={c.id}
+                        className={`flex ${isMine ? "justify-end" : "justify-start"}`}
+                      >
+                        <div
+                          className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-xs ${
+                            isMine
+                              ? "bg-blue-600 text-white rounded-br-sm"
+                              : "bg-white border border-slate-200/80 text-slate-800 rounded-bl-sm"
+                          }`}
+                        >
+                          {!isMine && (
+                            <div className="text-[11px] font-semibold text-blue-600 mb-0.5">
+                              {c.author_name}
+                            </div>
                           )}
-                        </span>
-                        <span>{formatFullDateTime(c.created_at)}</span>
+                          <p className="whitespace-pre-wrap break-words text-[13px] leading-snug">
+                            {c.recipient_name && (
+                              <span
+                                className={`font-medium mr-1 ${
+                                  isMine ? "text-blue-100" : "text-blue-600"
+                                }`}
+                              >
+                                @{c.recipient_name}
+                              </span>
+                            )}
+                            {c.body}
+                          </p>
+                          <div
+                            className={`text-[10px] mt-1 text-right ${
+                              isMine ? "text-blue-100/90" : "text-slate-400"
+                            }`}
+                          >
+                            {formatFullDateTime(c.created_at)}
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-slate-800 whitespace-pre-wrap break-words text-xs leading-relaxed">
-                        {c.body}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
