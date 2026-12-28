@@ -25,6 +25,7 @@ import {
   DEPARTMENTS,
   DepartmentId,
   SafeUser,
+  TaskComment,
   TaskPriority,
   TaskStatus,
   TaskWithUsers,
@@ -115,6 +116,55 @@ export function TaskModal({
   const [assignmentMode, setAssignmentMode] = useState<"shared" | "chain">(
     "shared"
   );
+  const [comments, setComments] = useState<TaskComment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentBody, setCommentBody] = useState("");
+  const [commentRecipientId, setCommentRecipientId] = useState<string>(
+    task && task.assigned_to !== currentUser.id ? task.assigned_to : ""
+  );
+  const [commentSending, setCommentSending] = useState(false);
+
+  useEffect(() => {
+    if (!task || mode === "create" || mode === "handoff") return;
+    let cancelled = false;
+    setCommentsLoading(true);
+    fetch(`/api/tasks/${task.id}/comments`)
+      .then((r) => (r.ok ? r.json() : { comments: [] }))
+      .then((data) => {
+        if (!cancelled) setComments(data.comments ?? []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCommentsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [task?.id, mode]);
+
+  async function handleSendComment() {
+    if (!task || !commentBody.trim() || commentSending) return;
+    setCommentSending(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          body: commentBody.trim(),
+          recipient_id: commentRecipientId || null,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.comment) {
+          setComments((prev) => [...prev, data.comment]);
+        }
+        setCommentBody("");
+      }
+    } finally {
+      setCommentSending(false);
+    }
+  }
   const [chainNotes, setChainNotes] = useState<Record<string, string>>({});
   const [isOrder, setIsOrder] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
@@ -956,6 +1006,95 @@ export function TaskModal({
                 {error}
               </div>
             )}
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Повідомлення по задачі
+                </span>
+                {comments.length > 0 && (
+                  <span className="text-xs text-slate-400">{comments.length}</span>
+                )}
+              </div>
+
+              {commentsLoading ? (
+                <div className="text-xs text-slate-400 py-1">Завантаження...</div>
+              ) : comments.length === 0 ? (
+                <div className="text-xs text-slate-400 py-1">
+                  Поки немає повідомлень. Напишіть перше нижче.
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                  {comments.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-lg bg-white border border-slate-200/80 px-3 py-2 text-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1">
+                        <span className="font-semibold text-slate-700">
+                          {c.author_name}
+                          {c.recipient_name && (
+                            <span className="font-normal text-blue-600">
+                              {" "}
+                              → {c.recipient_name}
+                            </span>
+                          )}
+                        </span>
+                        <span>{formatFullDateTime(c.created_at)}</span>
+                      </div>
+                      <p className="text-slate-800 whitespace-pre-wrap break-words text-xs leading-relaxed">
+                        {c.body}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-2 pt-1 border-t border-slate-200/70">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs text-slate-500 shrink-0">
+                    Сповістити:
+                  </label>
+                  <select
+                    value={commentRecipientId}
+                    onChange={(e) => setCommentRecipientId(e.target.value)}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Без сповіщення</option>
+                    {users
+                      .filter((u) => u.id !== currentUser.id)
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.full_name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={commentBody}
+                    onChange={(e) => setCommentBody(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void handleSendComment();
+                      }
+                    }}
+                    placeholder="Написати повідомлення..."
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={commentSending || !commentBody.trim()}
+                    onClick={() => void handleSendComment()}
+                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold transition shrink-0"
+                  >
+                    {commentSending ? "..." : "Надіслати"}
+                  </button>
+                </div>
+              </div>
+            </div>
 
             <div className="flex items-center justify-between gap-2 pt-2">
               {canDelete ? (

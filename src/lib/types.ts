@@ -101,6 +101,17 @@ export const DEPARTMENT_MAP: Record<DepartmentId, Department> = DEPARTMENTS.redu
   {} as Record<DepartmentId, Department>
 );
 
+export interface TaskComment {
+  id: string;
+  task_id: string;
+  author_id: string;
+  author_name: string;
+  recipient_id: string | null;
+  recipient_name: string | null;
+  body: string;
+  created_at: string;
+}
+
 export type TaskStatus = "todo" | "in_progress" | "done";
 export type TaskPriority = "normal" | "urgent";
 export type UserRole = "admin" | "employee";

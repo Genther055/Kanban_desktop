@@ -12,6 +12,7 @@ import {
   SupportTicketRecord,
   SupportTicketStatus,
   TaskChainState,
+  TaskComment,
   TaskPauseState,
   TaskPriority,
   TaskRecord,
@@ -1851,4 +1852,130 @@ export const db = {
     }
     if (changed) writeLocalStore(store);
   },
+
+  async listTaskComments(taskId: string): Promise<TaskComment[]> {
+    const users = await this.listUsers();
+    const userMap = new Map(users.map((u) => [u.id, u.full_name]));
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data, error } = await sb
+        .from("task_comments")
+        .select("id, task_id, author_id, recipient_id, body, created_at")
+        .eq("task_id", taskId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []).map((row: {
+        id: string;
+        task_id: string;
+        author_id: string;
+        recipient_id: string | null;
+        body: string;
+        created_at: string;
+      }) => ({
+        id: row.id,
+        task_id: row.task_id,
+        author_id: row.author_id,
+        author_name: userMap.get(row.author_id) ?? "Користувач",
+        recipient_id: row.recipient_id ?? null,
+        recipient_name: row.recipient_id ? userMap.get(row.recipient_id) ?? null : null,
+        body: row.body,
+        created_at: row.created_at,
+      }));
+    }
+
+    const store = readLocalStore() as ReturnType<typeof readLocalStore> & {
+      task_comments?: Array<{
+        id: string;
+        task_id: string;
+        author_id: string;
+        recipient_id: string | null;
+        body: string;
+        created_at: string;
+      }>;
+    };
+    const rows = (store.task_comments ?? []).filter((c) => c.task_id === taskId);
+    rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return rows.map((row) => ({
+      id: row.id,
+      task_id: row.task_id,
+      author_id: row.author_id,
+      author_name: userMap.get(row.author_id) ?? "Користувач",
+      recipient_id: row.recipient_id ?? null,
+      recipient_name: row.recipient_id ? userMap.get(row.recipient_id) ?? null : null,
+      body: row.body,
+      created_at: row.created_at,
+    }));
+  },
+
+  async createTaskComment(input: {
+    task_id: string;
+    author_id: string;
+    recipient_id: string | null;
+    body: string;
+  }): Promise<TaskComment> {
+    const users = await this.listUsers();
+    const userMap = new Map(users.map((u) => [u.id, u.full_name]));
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data, error } = await sb
+        .from("task_comments")
+        .insert({
+          task_id: input.task_id,
+          author_id: input.author_id,
+          recipient_id: input.recipient_id,
+          body: input.body,
+        })
+        .select("id, task_id, author_id, recipient_id, body, created_at")
+        .single();
+      if (error) throw error;
+      return {
+        id: data.id,
+        task_id: data.task_id,
+        author_id: data.author_id,
+        author_name: userMap.get(data.author_id) ?? "Користувач",
+        recipient_id: data.recipient_id ?? null,
+        recipient_name: rowName(data.recipient_id, userMap),
+        body: data.body,
+        created_at: data.created_at,
+      };
+    }
+
+    const store = readLocalStore() as ReturnType<typeof readLocalStore> & {
+      task_comments?: Array<{
+        id: string;
+        task_id: string;
+        author_id: string;
+        recipient_id: string | null;
+        body: string;
+        created_at: string;
+      }>;
+    };
+    const row = {
+      id: crypto.randomUUID(),
+      task_id: input.task_id,
+      author_id: input.author_id,
+      recipient_id: input.recipient_id,
+      body: input.body,
+      created_at: new Date().toISOString(),
+    };
+    if (!store.task_comments) store.task_comments = [];
+    store.task_comments.push(row);
+    writeLocalStore(store);
+    return {
+      id: row.id,
+      task_id: row.task_id,
+      author_id: row.author_id,
+      author_name: userMap.get(row.author_id) ?? "Користувач",
+      recipient_id: row.recipient_id,
+      recipient_name: row.recipient_id ? userMap.get(row.recipient_id) ?? null : null,
+      body: row.body,
+      created_at: row.created_at,
+    };
+  },
 };
+
+function rowName(id: string | null | undefined, userMap: Map<string, string>): string | null {
+  return id ? userMap.get(id) ?? null : null;
+}
