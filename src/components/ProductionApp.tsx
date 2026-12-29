@@ -1475,12 +1475,12 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                 <span className="text-zinc-500">
                                   — <strong>{done}</strong>/{item.amount}
                                 {rem > 0 ? (
-                                  <span className="text-amber-700 ml-1">
-                                    (зал. {rem})
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs ml-2">
+                                    Залишок: {rem}
                                   </span>
                                 ) : (
-                                  <span className="text-emerald-700 ml-1 font-semibold">
-                                    ✓
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs ml-2">
+                                    Готово ✓
                                   </span>
                                 )}
                               </span>
