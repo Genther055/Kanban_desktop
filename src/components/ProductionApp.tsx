@@ -148,7 +148,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     const timer = setTimeout(() => {
       setVerifiedOperator(null);
       setTab("orders");
-    }, 30000);
+    }, 10000);
     return () => clearTimeout(timer);
   }, [verifiedOperator, cardScanInput, busy]);
 
