@@ -176,6 +176,15 @@ export function createInitialProductionState(): ProductionState {
     { id: "srv_fold", name: "Фальцовка / біговка (шт)", price: 0.25, amount: 1, category_id: "cat_bind", position: 1 },
     { id: "srv_stitch", name: "Зшивання на скобу (шт)", price: 0.6, amount: 1, category_id: "cat_bind", position: 2 },
     { id: "srv_pack", name: "Пакування в пачки (шт)", price: 0.15, amount: 1, category_id: "cat_pack", position: 1 },
+    { id: "srv_copy_forms", name: "Копирование форм", price: 4.0, amount: 1, category_id: "cat_print", position: 3 },
+    { id: "srv_mount_films", name: "Монтаж пленок (лавсановых)", price: 3.12, amount: 1, category_id: "cat_print", position: 4 },
+    { id: "srv_lamination", name: "Ламинирование", price: 0.575, amount: 1, category_id: "cat_bind", position: 3 },
+    { id: "srv_emboss", name: "Тиснение сложное", price: 2.53, amount: 1, category_id: "cat_bind", position: 4 },
+    { id: "srv_diecut", name: "Высечка", price: 0.039, amount: 1, category_id: "cat_cut", position: 2 },
+    { id: "srv_creasing", name: "Биговка", price: 0.1231, amount: 1, category_id: "cat_bind", position: 5 },
+    { id: "srv_insert_block", name: "Вставка блока", price: 0.5751, amount: 1, category_id: "cat_bind", position: 6 },
+    { id: "srv_cover_make", name: "Изготовление крышки", price: 0.9427, amount: 1, category_id: "cat_bind", position: 7 },
+    { id: "srv_block_proc", name: "Обработка блока", price: 0.2617, amount: 1, category_id: "cat_bind", position: 8 },
   ];
 
   const orders: ProductionOrder[] = [
