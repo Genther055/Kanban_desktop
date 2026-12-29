@@ -147,10 +147,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     if (!verifiedOperator) return;
     const timer = setTimeout(() => {
       setVerifiedOperator(null);
+      setActingUserId(currentUserId);
       setTab("orders");
     }, 10000);
     return () => clearTimeout(timer);
-  }, [verifiedOperator, cardScanInput, busy]);
+  }, [verifiedOperator, cardScanInput, busy, currentUserId]);
 
   async function handleScanOrderPhoto(file: File | null) {
     if (!file || !state) return;
@@ -530,7 +531,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                 </span>
                 <button
                   type="button"
-                  onClick={() => setVerifiedOperator(null)}
+                  onClick={() => {
+                    setVerifiedOperator(null);
+                    setActingUserId(currentUserId);
+                    setTab("orders");
+                  }}
                   className="px-2.5 py-1.5 rounded-xl border border-zinc-200 text-zinc-500 hover:bg-zinc-50 text-xs font-medium"
                 >
                   Вийти
