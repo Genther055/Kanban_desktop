@@ -113,6 +113,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   const [cardScanInput, setCardScanInput] = useState("");
   const [cardScanError, setCardScanError] = useState<string | null>(null);
   const [verifiedOperator, setVerifiedOperator] = useState<string | null>(null);
+  const [workerMode, setWorkerMode] = useState(false);
 
   function handleCardScanSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -506,6 +507,22 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setWorkerMode((v) => !v);
+                setVerifiedOperator(null);
+                setTab("orders");
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                workerMode
+                  ? "bg-emerald-600 border-emerald-600 text-white"
+                  : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+              }`}
+            >
+              {workerMode ? "Режим: Планшет цеху ✓" : "Вигляд робітників"}
+            </button>
+
             {verifiedOperator ? (
               <div className="inline-flex items-center gap-1.5">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
@@ -559,6 +576,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
         </header>
 
         {/* Acting Employee Bar (to test how legacy cabinet works for anyone) */}
+        {!workerMode && (
         <div className="bg-white rounded-2xl border border-zinc-200 p-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-semibold text-zinc-500">
@@ -593,8 +611,10 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
             </span>
           </div>
         </div>
+        )}
 
         {/* Navigation Tabs */}
+        {!workerMode && (
         <nav className="flex gap-2 overflow-x-auto pb-1">
           {tabs.map((t) => {
             const Icon = t.icon;
@@ -616,6 +636,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
             );
           })}
         </nav>
+        )}
 
         {/* === TAB 1: EMPLOYEE CABINET === */}
         {tab === "cabinet" && (
