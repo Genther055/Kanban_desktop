@@ -119,7 +119,14 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     const code = cardScanInput.trim();
     if (!code) return;
     if (code.endsWith("1045")) {
-      setVerifiedOperator("Шиндирук В.Д.");
+      const victoria = employees.find((emp) =>
+        emp.full_name.toLowerCase().includes("шиндирук")
+      );
+      if (victoria) {
+        setActingUserId(victoria.id);
+      }
+      setTab("cabinet");
+      setVerifiedOperator(victoria?.full_name ?? "Шиндирук В.Д.");
       setCardScanOpen(false);
       setCardScanInput("");
       setCardScanError(null);
@@ -485,9 +492,18 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
 
           <div className="flex items-center gap-2 flex-wrap">
             {verifiedOperator ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
-                Оператор: {verifiedOperator}
-              </span>
+              <div className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                  Оператор: {verifiedOperator}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVerifiedOperator(null)}
+                  className="px-2.5 py-1.5 rounded-xl border border-zinc-200 text-zinc-500 hover:bg-zinc-50 text-xs font-medium"
+                >
+                  Вийти
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
