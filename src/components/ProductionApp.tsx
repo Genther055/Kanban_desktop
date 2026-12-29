@@ -830,6 +830,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
               <h2 className="text-sm font-bold text-zinc-800">
                 Усі наряди / замовлення ({state.orders.length})
               </h2>
+              {!(workerMode && !verifiedOperator) && (
               <div className="flex items-center gap-2">
                 <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold cursor-pointer transition">
                   <input
@@ -862,6 +863,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   Новий наряд
                 </button>
               </div>
+              )}
             </div>
 
             {showOrderForm && (
