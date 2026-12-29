@@ -1520,6 +1520,8 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                               </div>
                             </div>
 
+                            {!(workerMode && !verifiedOperator) && (
+                            <>
                             {/* Responsible employees */}
                             <div className="flex flex-wrap items-center gap-1">
                               {assignedIds.map((uid) => {
@@ -1626,6 +1628,8 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                   Записати
                                 </button>
                               </form>
+                            )}
+                            </>
                             )}
                           </div>
                         );
