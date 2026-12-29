@@ -1497,19 +1497,24 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                               <div>
                                 <span className="font-semibold text-zinc-800">
                                   {itemIdx + 1}. {item.service_name}
-                                </span>{" "}
-                                <span className="text-zinc-500">
-                                  — <strong>{done}</strong>/{item.amount}
-                                {rem > 0 ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs ml-2">
-                                    Залишок: {rem}
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs ml-2">
-                                    Готово ✓
-                                  </span>
+                                </span>
+                                {!(workerMode && !verifiedOperator) && (
+                                  <>
+                                    {" "}
+                                    <span className="text-zinc-500">
+                                      — <strong>{done}</strong>/{item.amount}
+                                      {rem > 0 ? (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs ml-2">
+                                          Залишок: {rem}
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs ml-2">
+                                          Готово ✓
+                                        </span>
+                                      )}
+                                    </span>
+                                  </>
                                 )}
-                              </span>
                               </div>
                             </div>
 
