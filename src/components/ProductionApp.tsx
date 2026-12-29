@@ -118,23 +118,38 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     e.preventDefault();
     const code = cardScanInput.trim();
     if (!code) return;
-    if (code.endsWith("1045")) {
-      const victoria = employees.find((emp) =>
-        emp.full_name.toLowerCase().includes("шиндирук")
-      );
-      if (victoria) {
-        setActingUserId(victoria.id);
-      }
+    const matched =
+      employees.find((emp) => {
+        const cc = (emp as { card_code?: string | null }).card_code;
+        return cc && code.endsWith(cc);
+      }) ??
+      (code.endsWith("1045")
+        ? employees.find((emp) =>
+            emp.full_name.toLowerCase().includes("шиндирук")
+          )
+        : undefined);
+
+    if (matched) {
+      setActingUserId(matched.id);
       setTab("cabinet");
-      setVerifiedOperator(victoria?.full_name ?? "Шиндирук В.Д.");
+      setVerifiedOperator(matched.full_name);
       setCardScanOpen(false);
       setCardScanInput("");
       setCardScanError(null);
     } else {
-      setCardScanError(`Картку «${code}» не розпізнано (очікується код ...1045)`);
+      setCardScanError(`Картку «${code}» не розпізнано`);
       setCardScanInput("");
     }
   }
+
+  useEffect(() => {
+    if (!verifiedOperator) return;
+    const timer = setTimeout(() => {
+      setVerifiedOperator(null);
+      setTab("orders");
+    }, 30000);
+    return () => clearTimeout(timer);
+  }, [verifiedOperator, cardScanInput, busy]);
 
   async function handleScanOrderPhoto(file: File | null) {
     if (!file || !state) return;

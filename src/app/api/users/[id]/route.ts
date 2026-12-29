@@ -46,6 +46,10 @@ export async function PATCH(
     if (typeof body.telegram_chat_id === "string") {
       updates.telegram_chat_id = body.telegram_chat_id.trim() || null;
     }
+    if (typeof body.card_code === "string" || body.card_code === null) {
+      updates.card_code =
+        typeof body.card_code === "string" ? body.card_code.trim() || null : null;
+    }
     if (typeof body.password === "string" && body.password.trim()) {
       const pw = body.password.trim();
       updates.password_hash = hashPassword(pw);

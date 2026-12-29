@@ -159,6 +159,7 @@ export interface UserRecord {
   secondary_department: string | null;
   role: UserRole;
   telegram_chat_id: string | null;
+  card_code?: string | null;
   is_active: boolean;
   last_seen_at?: string | null;
   created_at: string;
@@ -173,6 +174,7 @@ export interface SafeUser {
   secondary_department: string | null;
   role: UserRole;
   telegram_chat_id: string | null;
+  card_code?: string | null;
   is_active: boolean;
   last_seen_at?: string | null;
   created_at: string;

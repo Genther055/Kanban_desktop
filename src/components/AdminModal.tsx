@@ -569,6 +569,28 @@ export function AdminModal({
                               Адмін
                             </span>
                           )}
+                          <input
+                            type="text"
+                            defaultValue={u.card_code ?? ""}
+                            placeholder="Код картки"
+                            title="Код картки працівника"
+                            onBlur={async (e) => {
+                              const val = e.target.value.trim() || null;
+                              if ((u.card_code ?? null) === val) return;
+                              await fetch(`/api/users/${u.id}`, {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ card_code: val }),
+                              });
+                              onUsersChanged();
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                (e.target as HTMLInputElement).blur();
+                              }
+                            }}
+                            className="w-24 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-xs font-mono text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          />
                         </div>
                         <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                           {dept && (

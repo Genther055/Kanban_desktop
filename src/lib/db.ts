@@ -50,6 +50,7 @@ export interface UpdateUserInput {
   password_hash?: string;
   pin_code?: string | null;
   telegram_chat_id?: string | null;
+  card_code?: string | null;
   is_active?: boolean;
 }
 
