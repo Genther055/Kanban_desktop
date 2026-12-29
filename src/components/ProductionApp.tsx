@@ -1463,6 +1463,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                             className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                           >
                             <div className="min-w-[180px] flex-1 flex items-center gap-1.5">
+                              {!workerMode && isViewingAsAdmin && (
                               <div className="flex flex-col shrink-0">
                                 <button
                                   type="button"
@@ -1497,6 +1498,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                   ▼
                                 </button>
                               </div>
+                              )}
                               <div>
                                 <span className="font-semibold text-zinc-800">
                                   {itemIdx + 1}. {item.service_name}
