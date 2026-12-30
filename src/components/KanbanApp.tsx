@@ -980,7 +980,7 @@ export function KanbanApp() {
               <BarChart3 className="w-4 h-4" />
             </button>
 
-            {(user.username === "it_dev" || user.department === "technologist") && (
+            {(user.role === "admin" || user.department === "technologist") && (
               <a
                 href="/production"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition shrink-0"
