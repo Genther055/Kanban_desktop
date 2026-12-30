@@ -1332,7 +1332,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                           <span className="text-zinc-500">Менеджер:</span>
                           <select
                             value={order.manager || ""}
-                            disabled={busy}
+                            disabled={busy || workerMode || !isViewingAsAdmin}
                             onChange={(e) =>
                               sendAction(
                                 {
@@ -1357,7 +1357,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                           <span className="text-zinc-500">Дизайнер:</span>
                           <select
                             value={order.designer || ""}
-                            disabled={busy}
+                            disabled={busy || workerMode || !isViewingAsAdmin}
                             onChange={(e) =>
                               sendAction(
                                 {
