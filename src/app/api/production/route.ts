@@ -155,6 +155,7 @@ export async function GET() {
       secondary_department: u.secondary_department ?? null,
       position: u.position || seedPosMap.get(u.username) || "",
       username: u.username,
+      card_code: u.card_code ?? null,
     }));
 
   // Якщо для ІТ розробника ще не призначені категорії — даємо всі, щоб одразу бачити кабінет працівника
