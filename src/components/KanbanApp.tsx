@@ -142,6 +142,7 @@ export function KanbanApp() {
   const [announcementTarget, setAnnouncementTarget] = useState<"department" | "users">("department");
   const [announcementDept, setAnnouncementDept] = useState<string>("all");
   const [announcementUserIds, setAnnouncementUserIds] = useState<string[]>([]);
+  const [announcementUserQuery, setAnnouncementUserQuery] = useState("");
   const [announcementBody, setAnnouncementBody] = useState("");
   const [announcementSending, setAnnouncementSending] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -2035,9 +2036,22 @@ export function KanbanApp() {
                 <label className="block text-xs font-medium text-zinc-600 mb-1">
                   Оберіть працівників
                 </label>
+                <input
+                  type="text"
+                  value={announcementUserQuery}
+                  onChange={(e) => setAnnouncementUserQuery(e.target.value)}
+                  placeholder="Пошук за ПІБ..."
+                  className="w-full mb-2 px-3 py-1.5 rounded-xl border border-zinc-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
                 <div className="max-h-40 overflow-y-auto rounded-xl border border-zinc-200 divide-y divide-zinc-100">
                   {users
-                    .filter((u) => u.id !== user.id)
+                    .filter(
+                      (u) =>
+                        u.id !== user.id &&
+                        u.full_name
+                          .toLowerCase()
+                          .includes(announcementUserQuery.trim().toLowerCase())
+                    )
                     .map((u) => {
                       const checked = announcementUserIds.includes(u.id);
                       return (
