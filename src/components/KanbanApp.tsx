@@ -18,6 +18,7 @@ import {
   Loader2,
   CheckCircle2,
   Users,
+  ClipboardList,
   LifeBuoy,
   Megaphone,
   Check,
@@ -977,14 +978,25 @@ export function KanbanApp() {
               <BarChart3 className="w-4 h-4" />
             </button>
 
-            {user.username === "it_dev" && (
+            {(user.username === "it_dev" || user.department === "technologist") && (
               <a
                 href="/production"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition shrink-0"
-                title="Відкрити новий блок «Виробництво» (прев'ю ІТ розробника)"
+                title="Відкрити блок «Виробництво»"
               >
                 <Factory className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Виробництво</span>
+              </a>
+            )}
+
+            {user.department === "managers" && (
+              <a
+                href="/production"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition shrink-0"
+                title="Переглянути замовлення та стадії розробки"
+              >
+                <ClipboardList className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Замовлення</span>
               </a>
             )}
 
@@ -2024,7 +2036,7 @@ export function KanbanApp() {
                   className="w-full px-3 py-2 rounded-xl border border-zinc-300 bg-white text-sm text-zinc-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="all">Усі відділи</option>
-                  {DEPARTMENTS.map((d) => (
+                  {DEPARTMENTS.filter((d) => d.id !== "production").map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
                     </option>
