@@ -871,8 +871,8 @@ export function KanbanApp() {
     <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col pb-24 md:pb-8">
       {/* Sticky Frosted Glass Header (with Android/iOS safe-area top inset) */}
       <header className="sticky top-0 z-30 glass-bar safe-top-header">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-14 py-1.5 flex items-center justify-between gap-2">
-          <div className="min-w-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-14 py-1.5 flex items-center justify-between md:justify-between gap-2">
+          <div className="hidden md:block min-w-0">
             <div className="font-semibold text-base text-zinc-900 tracking-tight truncate">
               {viewMode === "sent"
                 ? "Від мене"
