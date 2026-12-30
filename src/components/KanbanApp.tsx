@@ -1045,6 +1045,15 @@ export function KanbanApp() {
           </div>
         </div>
 
+        <div className="md:hidden px-3 pb-1.5 text-[11px] font-medium text-zinc-600 flex items-center gap-1.5">
+          <span className="truncate">{user.full_name}</span>
+          {user.role === "admin" && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">
+              Адмін
+            </span>
+          )}
+        </div>
+
         {/* Department Switcher + «Мені» / «Від мене» / «Архів» / «Чат» */}
         <div data-tour="dept-tabs" className="border-t border-white/50">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar">
