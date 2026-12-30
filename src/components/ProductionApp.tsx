@@ -583,6 +583,43 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
           </div>
         </header>
 
+        {/* Persistent Card Scan Bar in Worker Mode */}
+        {workerMode && !verifiedOperator && (
+          <form
+            key="worker-scan-bar"
+            onSubmit={handleCardScanSubmit}
+            className="bg-blue-50 border border-blue-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+          >
+            <div className="text-xs font-semibold text-blue-900">
+              Піднесіть картку до сканера, щоб записати виконану кількість:
+            </div>
+            <div className="flex items-center gap-2 flex-1 max-w-sm">
+              <input
+                type="text"
+                autoFocus
+                value={cardScanInput}
+                onChange={(e) => {
+                  setCardScanInput(e.target.value);
+                  if (cardScanError) setCardScanError(null);
+                }}
+                placeholder="Очікую штрих-код картки..."
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                type="submit"
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shrink-0"
+              >
+                Увійти
+              </button>
+            </div>
+            {cardScanError && (
+              <div className="w-full text-xs text-rose-600 font-medium">
+                {cardScanError}
+              </div>
+            )}
+          </form>
+        )}
+
         {/* Acting Employee Bar (to test how legacy cabinet works for anyone) */}
         {!workerMode && (
         <div className="bg-white rounded-2xl border border-zinc-200 p-3 flex flex-wrap items-center justify-between gap-3">
