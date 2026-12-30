@@ -20,6 +20,7 @@ interface TeamPresenceModalProps {
   tasks: TaskWithUsers[];
   currentUserId: string;
   onClose: () => void;
+  onSelectUser?: (userId: string) => void;
 }
 
 export function TeamPresenceModal({
@@ -28,6 +29,7 @@ export function TeamPresenceModal({
   tasks,
   currentUserId,
   onClose,
+  onSelectUser,
 }: TeamPresenceModalProps) {
   const deptInfo = DEPARTMENT_MAP[department];
 
@@ -105,7 +107,11 @@ export function TeamPresenceModal({
             members.map(({ user, presence, inProgressCount, todoCount }) => (
               <div
                 key={user.id}
-                className="p-3 rounded-2xl bg-white/80 border border-white flex items-center justify-between gap-3"
+                onClick={() => {
+                  onSelectUser?.(user.id);
+                  onClose();
+                }}
+                className="p-3 rounded-2xl bg-white/80 border border-white flex items-center justify-between gap-3 cursor-pointer hover:bg-blue-50/70 transition"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="relative shrink-0">
