@@ -139,7 +139,9 @@ export function KanbanApp() {
   const [showTeamPresence, setShowTeamPresence] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [announcementOpen, setAnnouncementOpen] = useState(false);
+  const [announcementTarget, setAnnouncementTarget] = useState<"department" | "users">("department");
   const [announcementDept, setAnnouncementDept] = useState<string>("all");
+  const [announcementUserIds, setAnnouncementUserIds] = useState<string[]>([]);
   const [announcementBody, setAnnouncementBody] = useState("");
   const [announcementSending, setAnnouncementSending] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -1952,15 +1954,17 @@ export function KanbanApp() {
                 const res = await fetch("/api/announcements", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    department: announcementDept,
-                    body: announcementBody.trim(),
-                  }),
+                  body: JSON.stringify(
+                    announcementTarget === "users"
+                      ? { user_ids: announcementUserIds, body: announcementBody.trim() }
+                      : { department: announcementDept, body: announcementBody.trim() }
+                  ),
                 });
                 const data = await res.json();
                 if (res.ok) {
                   showToast(`Оголошення надіслано (${data.count ?? 0})`);
                   setAnnouncementBody("");
+                  setAnnouncementUserIds([]);
                   setAnnouncementOpen(false);
                 } else {
                   showToast(data.error || "Помилка відправки");
@@ -1984,23 +1988,82 @@ export function KanbanApp() {
                 ✕
               </button>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">
-                Кому надіслати (відділ)
-              </label>
-              <select
-                value={announcementDept}
-                onChange={(e) => setAnnouncementDept(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-zinc-300 bg-white text-sm text-zinc-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAnnouncementTarget("department")}
+                className={`flex-1 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                  announcementTarget === "department"
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+                }`}
               >
-                <option value="all">Усі відділи</option>
-                {DEPARTMENTS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+                Відділу
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnnouncementTarget("users")}
+                className={`flex-1 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                  announcementTarget === "users"
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+                }`}
+              >
+                Конкретним людям ({announcementUserIds.length})
+              </button>
             </div>
+            {announcementTarget === "department" ? (
+              <div>
+                <label className="block text-xs font-medium text-zinc-600 mb-1">
+                  Кому надіслати (відділ)
+                </label>
+                <select
+                  value={announcementDept}
+                  onChange={(e) => setAnnouncementDept(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-300 bg-white text-sm text-zinc-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="all">Усі відділи</option>
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-medium text-zinc-600 mb-1">
+                  Оберіть працівників
+                </label>
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-zinc-200 divide-y divide-zinc-100">
+                  {users
+                    .filter((u) => u.id !== user.id)
+                    .map((u) => {
+                      const checked = announcementUserIds.includes(u.id);
+                      return (
+                        <label
+                          key={u.id}
+                          className="flex items-center gap-2.5 px-3 py-2 text-sm text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setAnnouncementUserIds((prev) =>
+                                checked
+                                  ? prev.filter((id) => id !== u.id)
+                                  : [...prev, u.id]
+                              )
+                            }
+                            className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <span className="truncate">{u.full_name}</span>
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-zinc-600 mb-1">
                 Текст оголошення
@@ -2024,7 +2087,11 @@ export function KanbanApp() {
               </button>
               <button
                 type="submit"
-                disabled={announcementSending || !announcementBody.trim()}
+                disabled={
+                  announcementSending ||
+                  !announcementBody.trim() ||
+                  (announcementTarget === "users" && announcementUserIds.length === 0)
+                }
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold"
               >
                 {announcementSending ? "Надсилання..." : "Надіслати"}
