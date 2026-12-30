@@ -298,7 +298,9 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   }, [loadData]);
 
   const sendAction = async (payload: Record<string, unknown>, successMsg?: string) => {
-    setBusy(true);
+    const isQuickWork = payload.action === "record_order_work";
+    if (!isQuickWork) setBusy(true);
+    if (isQuickWork && successMsg) showMsg(successMsg);
     try {
       const res = await fetch("/api/production", {
         method: "POST",
@@ -311,13 +313,13 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
         return false;
       }
       setState(data.state);
-      if (successMsg) showMsg(successMsg);
+      if (!isQuickWork && successMsg) showMsg(successMsg);
       return true;
     } catch {
       showMsg("Помилка мережі");
       return false;
     } finally {
-      setBusy(false);
+      if (!isQuickWork) setBusy(false);
     }
   };
 
