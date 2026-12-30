@@ -991,17 +991,6 @@ export function KanbanApp() {
               </a>
             )}
 
-            {user.department === "managers" && (
-              <a
-                href="/production"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition shrink-0"
-                title="Переглянути замовлення та стадії розробки"
-              >
-                <ClipboardList className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Замовлення</span>
-              </a>
-            )}
-
             {user.role === "admin" && (
               <button
                 type="button"
