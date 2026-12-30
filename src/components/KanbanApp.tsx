@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   Users,
   LifeBuoy,
+  Megaphone,
   Check,
   CheckCheck,
   Pencil,
@@ -137,6 +138,10 @@ export function KanbanApp() {
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showTeamPresence, setShowTeamPresence] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [announcementOpen, setAnnouncementOpen] = useState(false);
+  const [announcementDept, setAnnouncementDept] = useState<string>("all");
+  const [announcementBody, setAnnouncementBody] = useState("");
+  const [announcementSending, setAnnouncementSending] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
   const [showDailyReport, setShowDailyReport] = useState(false);
@@ -1002,6 +1007,15 @@ export function KanbanApp() {
                 <Shield className="w-4 h-4" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setAnnouncementOpen(true)}
+              className="p-1.5 sm:p-2 rounded-full text-zinc-600 hover:bg-white/70 transition shrink-0"
+              title="Написати оголошення"
+            >
+              <Megaphone className="w-4 h-4" />
+            </button>
 
             <button
               type="button"
@@ -1925,6 +1939,99 @@ export function KanbanApp() {
           onClose={() => setShowSupport(false)}
           onSubmitted={(msg) => showToast(msg)}
         />
+      )}
+
+      {announcementOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!announcementBody.trim() || announcementSending) return;
+              setAnnouncementSending(true);
+              try {
+                const res = await fetch("/api/announcements", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    department: announcementDept,
+                    body: announcementBody.trim(),
+                  }),
+                });
+                const data = await res.json();
+                if (res.ok) {
+                  showToast(`Оголошення надіслано (${data.count ?? 0})`);
+                  setAnnouncementBody("");
+                  setAnnouncementOpen(false);
+                } else {
+                  showToast(data.error || "Помилка відправки");
+                }
+              } finally {
+                setAnnouncementSending(false);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-zinc-900 flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-blue-600" />
+                Написати оголошення
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAnnouncementOpen(false)}
+                className="text-zinc-400 hover:text-zinc-700 text-sm"
+              >
+                ✕
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">
+                Кому надіслати (відділ)
+              </label>
+              <select
+                value={announcementDept}
+                onChange={(e) => setAnnouncementDept(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-zinc-300 bg-white text-sm text-zinc-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">Усі відділи</option>
+                {DEPARTMENTS.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">
+                Текст оголошення
+              </label>
+              <textarea
+                rows={4}
+                required
+                value={announcementBody}
+                onChange={(e) => setAnnouncementBody(e.target.value)}
+                placeholder="Напишіть оголошення для колег..."
+                className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAnnouncementOpen(false)}
+                className="px-4 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
+              >
+                Скасувати
+              </button>
+              <button
+                type="submit"
+                disabled={announcementSending || !announcementBody.trim()}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold"
+              >
+                {announcementSending ? "Надсилання..." : "Надіслати"}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {showAdminChat && (
