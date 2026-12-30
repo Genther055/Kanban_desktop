@@ -1276,25 +1276,6 @@ export function KanbanApp() {
       {/* Effortless Inline Quick-Add + Compact Filter Row */}
       <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 pb-2 space-y-2.5">
         {viewMode === "board" && (
-        <>
-          {filterUserId && (
-            <div className="max-w-[1600px] mx-auto px-4 pt-3 flex items-center gap-2">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
-                Задачі працівника:{" "}
-                {users.find((u) => u.id === filterUserId)?.full_name ?? "Працівник"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setFilterUserId(null)}
-                className="px-3 py-1.5 rounded-xl bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50 text-xs font-semibold"
-              >
-                Відмінити
-              </button>
-            </div>
-          )}
-        </>
-      )}
-      {viewMode === "board" && (
           <form
             data-tour="quick-add"
             onSubmit={handleQuickAdd}
@@ -1380,25 +1361,6 @@ export function KanbanApp() {
             </button>
 
             {viewMode === "board" && (
-        <>
-          {filterUserId && (
-            <div className="max-w-[1600px] mx-auto px-4 pt-3 flex items-center gap-2">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
-                Задачі працівника:{" "}
-                {users.find((u) => u.id === filterUserId)?.full_name ?? "Працівник"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setFilterUserId(null)}
-                className="px-3 py-1.5 rounded-xl bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50 text-xs font-semibold"
-              >
-                Відмінити
-              </button>
-            </div>
-          )}
-        </>
-      )}
-      {viewMode === "board" && (
               <>
                 <button
                   type="button"
@@ -1570,25 +1532,22 @@ export function KanbanApp() {
       </div>
 
       {/* Mobile Glass Column Switcher (< lg, only in board mode) */}
-      {viewMode === "board" && (
-        <>
-          {filterUserId && (
-            <div className="max-w-[1600px] mx-auto px-4 pt-3 flex items-center gap-2">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
-                Задачі працівника:{" "}
-                {users.find((u) => u.id === filterUserId)?.full_name ?? "Працівник"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setFilterUserId(null)}
-                className="px-3 py-1.5 rounded-xl bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50 text-xs font-semibold"
-              >
-                Відмінити
-              </button>
-            </div>
-          )}
-        </>
+      {viewMode === "board" && filterUserId && (
+        <div className="max-w-[1600px] mx-auto px-4 pt-2 pb-1 flex items-center gap-2">
+          <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
+            Задачі працівника:{" "}
+            {users.find((u) => u.id === filterUserId)?.full_name ?? "Працівник"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setFilterUserId(null)}
+            className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs transition"
+          >
+            Відмінити
+          </button>
+        </div>
       )}
+
       {viewMode === "board" && (
         <div data-tour="columns-mobile" className="md:hidden px-3 py-1.5">
           <div className="grid grid-cols-3 gap-1 glass-surface p-1 rounded-2xl">
