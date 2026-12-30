@@ -323,6 +323,12 @@ export async function POST(request: Request) {
       const status = String(body.status || "pending") as OrderStatus;
       const order = state.orders.find((o) => o.id === orderId);
       if (order) order.status = status;
+    } else if (action === "update_order_comment") {
+      const orderId = String(body.order_id || "");
+      const comment =
+        typeof body.comment === "string" ? body.comment.trim() || null : null;
+      const order = state.orders.find((o) => o.id === orderId);
+      if (order) order.comment = comment;
     } else if (action === "reorder_order_item") {
       const orderId = String(body.order_id || "");
       const index = Number(body.index);

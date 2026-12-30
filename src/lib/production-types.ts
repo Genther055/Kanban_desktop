@@ -100,6 +100,7 @@ export interface ProductionOrder {
   date_finish: string;
   status: OrderStatus;
   position: number; // пріоритет
+  comment?: string | null;
   materials?: MaterialItem[];
   print_rows?: PrintRow[];
   prepress_ops?: ProcessStepItem[];

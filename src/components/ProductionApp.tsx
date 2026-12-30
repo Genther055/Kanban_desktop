@@ -1451,6 +1451,38 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                       <span className="font-semibold">{pct}%</span>
                     </div>
 
+                    {(order.comment || (!workerMode && isViewingAsAdmin)) && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {order.comment && (
+                          <div className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
+                            ⚠️ {order.comment}
+                          </div>
+                        )}
+                        {!workerMode && isViewingAsAdmin && (
+                          <input
+                            type="text"
+                            defaultValue={order.comment ?? ""}
+                            placeholder="Коментар адміна (напівфабрикат, брак...)..."
+                            onBlur={(e) => {
+                              const val = e.target.value.trim() || null;
+                              if ((order.comment ?? null) === val) return;
+                              sendAction({
+                                action: "update_order_comment",
+                                order_id: order.id,
+                                comment: val,
+                              });
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                (e.target as HTMLInputElement).blur();
+                              }
+                            }}
+                            className="flex-1 min-w-[220px] px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-700 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          />
+                        )}
+                      </div>
+                    )}
+
                     <div className="divide-y divide-zinc-100 border-t border-zinc-100 pt-2">
                       {order.items.map((item, itemIdx) => {
                         const done = doneByOrderItem.get(`${order.id}::${item.id}`) || 0;
