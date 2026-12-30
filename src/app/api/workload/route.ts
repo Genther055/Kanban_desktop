@@ -6,7 +6,10 @@ import { DepartmentId, TaskPriority, TaskStatus } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export interface WorkloadTaskSummary {
+  id: string;
+  title: string;
   department: DepartmentId;
+  due_date: string | null;
   status: TaskStatus;
   priority: TaskPriority;
   assigned_to: string;
@@ -53,7 +56,10 @@ export async function GET() {
         return true;
       })
       .map((t) => ({
+        id: t.id,
+        title: t.title,
         department: t.department,
+        due_date: t.due_at ?? null,
         status: t.status,
         priority: t.priority,
         assigned_to: t.assigned_to,

@@ -25,7 +25,10 @@ import {
 import { formatPresenceLabel } from "@/lib/time";
 
 interface WorkloadTaskSummary {
+  id: string;
+  title: string;
   department: DepartmentId;
+  due_date: string | null;
   status: TaskStatus;
   priority: TaskPriority;
   assigned_to: string;
@@ -55,9 +58,38 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
   const [deptFilter, setDeptFilter] = useState<string>("all");
   const [tab, setTab] = useState<"overview" | "employees">("overview");
   const [loading, setLoading] = useState(true);
+  const [alertTab, setAlertTab] = useState<"urgent" | "overdue" | "today" | "stale">("urgent");
+  const canSeeAlerts = true;
   const [refreshing, setRefreshing] = useState(false);
   const [users, setUsers] = useState<SafeUser[]>([]);
   const [tasks, setTasks] = useState<WorkloadTaskSummary[]>([]);
+
+  const alertGroups = useMemo(() => {
+    const now = new Date();
+    const endOfToday = new Date(now);
+    endOfToday.setHours(23, 59, 59, 999);
+    const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+
+    const urgent = tasks.filter(
+      (t) => t.status !== "done" && t.priority === "urgent"
+    );
+    const overdue = tasks.filter(
+      (t) => t.status !== "done" && t.due_date && new Date(t.due_date) < now
+    );
+    const today = tasks.filter(
+      (t) =>
+        t.status !== "done" &&
+        t.due_date &&
+        new Date(t.due_date) >= now &&
+        new Date(t.due_date) <= endOfToday
+    );
+    const stale = tasks.filter((t) => {
+      if (t.status !== "in_progress") return false;
+      const ref = t.started_at || t.created_at;
+      return now.getTime() - new Date(ref).getTime() > threeDaysMs;
+    });
+    return { urgent, overdue, today, stale };
+  }, [tasks]);
   const [error, setError] = useState<string | null>(null);
 
   const loadWorkload = useCallback(async (isRefresh = false) => {
@@ -365,6 +397,66 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
           ) : (
             <>
               {/* 4 Summary Cards */}
+              {canSeeAlerts && (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                    Контроль дедлайнів та терміновості
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { key: "urgent" as const, label: "Термінові", count: alertGroups.urgent.length, activeCls: "bg-rose-600 text-white border-rose-600", idleCls: "bg-white text-rose-700 border-rose-200" },
+                      { key: "overdue" as const, label: "Протерміновані", count: alertGroups.overdue.length, activeCls: "bg-red-700 text-white border-red-700", idleCls: "bg-white text-red-700 border-red-200" },
+                      { key: "today" as const, label: "Дедлайн сьогодні", count: alertGroups.today.length, activeCls: "bg-amber-600 text-white border-amber-600", idleCls: "bg-white text-amber-800 border-amber-200" },
+                      { key: "stale" as const, label: "В роботі > 3 днів", count: alertGroups.stale.length, activeCls: "bg-indigo-600 text-white border-indigo-600", idleCls: "bg-white text-indigo-700 border-indigo-200" },
+                    ].map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setAlertTab(item.key)}
+                        className={`px-3 py-2 rounded-xl border text-left transition ${
+                          alertTab === item.key ? item.activeCls : item.idleCls
+                        }`}
+                      >
+                        <div className="text-[11px] font-medium opacity-90">{item.label}</div>
+                        <div className="text-lg font-bold">{item.count}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-200/70 rounded-xl border border-slate-200 bg-white">
+                    {alertGroups[alertTab].length === 0 ? (
+                      <div className="p-3 text-xs text-slate-400 text-center">
+                        Задач у цій категорії немає
+                      </div>
+                    ) : (
+                      alertGroups[alertTab].map((t) => {
+                        const emp = users.find((u) => u.id === t.assigned_to);
+                        const dept = DEPARTMENT_MAP[t.department];
+                        return (
+                          <div
+                            key={t.id}
+                            className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-800 truncate">
+                                {t.title}
+                              </div>
+                              <div className="text-slate-500">
+                                {emp?.full_name ?? "Не призначено"} · {dept?.name ?? t.department}
+                              </div>
+                            </div>
+                            {t.due_date && (
+                              <span className="shrink-0 text-[11px] text-slate-500 font-mono">
+                                {new Date(t.due_date).toLocaleDateString("uk-UA")}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-2xl bg-white/80 border border-white">
                   <div className="text-[11px] font-medium text-zinc-500">
