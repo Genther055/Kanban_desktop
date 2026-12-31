@@ -457,7 +457,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   };
 
   const isViewingAsAdmin =
-    actingEmployee.username === "it_dev" || actingEmployee.username === "admin";
+    actingEmployee.username === "it_dev" ||
+    actingEmployee.username === "admin" ||
+    (actingEmployee as { role?: string }).role === "admin" ||
+    actingEmployee.full_name.toLowerCase().includes("костенюк") ||
+    actingEmployee.full_name.toLowerCase().includes("іванюк");
 
   useEffect(() => {
     if (!isViewingAsAdmin && !(workerMode && !verifiedOperator) && tab !== "cabinet") {
