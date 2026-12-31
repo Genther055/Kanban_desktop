@@ -468,10 +468,10 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
     actingEmployee.username === "it_dev" || actingEmployee.username === "admin";
 
   useEffect(() => {
-    if (!isViewingAsAdmin && tab !== "cabinet") {
+    if (!isViewingAsAdmin && !(workerMode && !verifiedOperator) && tab !== "cabinet") {
       setTab("cabinet");
     }
-  }, [isViewingAsAdmin, tab]);
+  }, [isViewingAsAdmin, workerMode, verifiedOperator, tab]);
 
   if (loading || !state) {
     return (
@@ -511,15 +511,16 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-zinc-900 leading-tight">
-                Виробництво — логіка старого проєкту (прев&apos;ю)
+                Виробництво
               </h1>
               <p className="text-xs text-zinc-500">
-                Видно лише <strong className="text-zinc-700">ІТ розробнику</strong> · Окреме сховище, живий Канбан не зачеплено
+                {workerMode ? "Планшет цеху · Загальна панель" : "Управління нарядами та операціями"}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {isViewingAsAdmin && (
             <button
               type="button"
               onClick={() => {
@@ -536,6 +537,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
             >
               {workerMode ? "Режим: Планшет цеху ✓" : "Вигляд робітників"}
             </button>
+            )}
 
             {verifiedOperator ? (
               <div className="inline-flex items-center gap-1.5">
@@ -568,6 +570,8 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
               </button>
             )}
 
+            {!workerMode && (
+            <>
             <button
               type="button"
               disabled={busy}
@@ -590,6 +594,8 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
               <ArrowLeft className="w-3.5 h-3.5" />
               До Канбану
             </Link>
+            </>
+            )}
           </div>
         </header>
 
