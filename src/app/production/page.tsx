@@ -14,7 +14,13 @@ export default async function ProductionPage() {
   }
 
   // Тимчасово доступно лише акаунту «ІТ розробник» до офіційного релізу
-  if (user.username !== "it_dev") {
+  const hasProductionAccess =
+    user.username === "it_dev" ||
+    user.role === "admin" ||
+    user.department === "technologist" ||
+    user.department === "managers" ||
+    user.department === "production";
+  if (!hasProductionAccess) {
     return (
       <main className="min-h-screen bg-[#f4f5f7] flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white rounded-2xl border border-zinc-200 shadow-sm p-6 text-center space-y-4">
