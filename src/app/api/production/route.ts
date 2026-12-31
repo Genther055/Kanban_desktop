@@ -140,7 +140,14 @@ function kyivNowDateTime() {
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user || user.username !== "it_dev") {
+  const hasAccess =
+    user &&
+    (user.username === "it_dev" ||
+      user.role === "admin" ||
+      user.department === "technologist" ||
+      user.department === "managers" ||
+      user.department === "production");
+  if (!hasAccess) {
     return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
   }
 
@@ -168,7 +175,14 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
-  if (!user || user.username !== "it_dev") {
+  const hasAccess =
+    user &&
+    (user.username === "it_dev" ||
+      user.role === "admin" ||
+      user.department === "technologist" ||
+      user.department === "managers" ||
+      user.department === "production");
+  if (!hasAccess) {
     return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
   }
 
