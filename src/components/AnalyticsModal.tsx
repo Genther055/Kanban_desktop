@@ -457,6 +457,121 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                 </div>
               )}
 
+              {/* Реєстр задач (таблиця як у Excel) */}
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                <div className="px-4 py-3 bg-slate-800 text-white flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wide">
+                      Реєстр дедлайнів та задач
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      Прострочено: {alertGroups.overdue.length} · В роботі: {tasks.filter((t) => t.status === "in_progress").length} · Середнє прострочення:{" "}
+                      {alertGroups.overdue.length > 0
+                        ? (
+                            alertGroups.overdue.reduce((sum, t) => {
+                              const d = Math.max(0, Math.floor((Date.now() - new Date(t.due_date!).getTime()) / 86400000));
+                              return sum + d;
+                            }, 0) / alertGroups.overdue.length
+                          ).toFixed(1)
+                        : "0.0"}{" "}
+                      дн.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rows = [
+                        ["№", "Назва задачі", "Відділ", "Виконавець", "Створено", "Взято в роботу", "Плановий дедлайн", "Днів прострочення", "Статус"],
+                        ...tasks
+                          .filter((t) => t.status !== "done")
+                          .map((t, idx) => {
+                            const emp = users.find((u) => u.id === t.assigned_to)?.full_name ?? "";
+                            const dept = DEPARTMENT_MAP[t.department]?.name ?? t.department;
+                            const overdueDays =
+                              t.due_date && new Date(t.due_date) < new Date()
+                                ? Math.max(0, Math.floor((Date.now() - new Date(t.due_date).getTime()) / 86400000))
+                                : 0;
+                            const statusLabel =
+                              t.status === "in_progress" ? "В роботі" : t.status === "todo" ? "В черзі" : "Виконано";
+                            return [
+                              String(idx + 1),
+                              t.title,
+                              dept,
+                              emp,
+                              new Date(t.created_at).toLocaleDateString("uk-UA"),
+                              t.started_at ? new Date(t.started_at).toLocaleDateString("uk-UA") : "",
+                              t.due_date ? new Date(t.due_date).toLocaleDateString("uk-UA") : "",
+                              String(overdueDays),
+                              statusLabel,
+                            ];
+                          }),
+                      ];
+                      const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(";")).join("\n");
+                      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `reestr-zadach-${new Date().toISOString().slice(0, 10)}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                  >
+                    Експорт Excel (CSV)
+                  </button>
+                </div>
+                <div className="overflow-x-auto max-h-64">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-100 text-slate-600 sticky top-0">
+                      <tr>
+                        <th className="px-3 py-2 font-semibold">№</th>
+                        <th className="px-3 py-2 font-semibold">Назва задачі</th>
+                        <th className="px-3 py-2 font-semibold">Відділ</th>
+                        <th className="px-3 py-2 font-semibold">Виконавець</th>
+                        <th className="px-3 py-2 font-semibold">Створено</th>
+                        <th className="px-3 py-2 font-semibold">Дедлайн</th>
+                        <th className="px-3 py-2 font-semibold">Простроч.</th>
+                        <th className="px-3 py-2 font-semibold">Статус</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {tasks
+                        .filter((t) => t.status !== "done")
+                        .map((t, idx) => {
+                          const emp = users.find((u) => u.id === t.assigned_to)?.full_name ?? "—";
+                          const dept = DEPARTMENT_MAP[t.department]?.name ?? t.department;
+                          const overdueDays =
+                            t.due_date && new Date(t.due_date) < new Date()
+                              ? Math.max(0, Math.floor((Date.now() - new Date(t.due_date).getTime()) / 86400000))
+                              : 0;
+                          return (
+                            <tr key={t.id} className="hover:bg-slate-50">
+                              <td className="px-3 py-2 text-slate-400">{idx + 1}</td>
+                              <td className="px-3 py-2 font-medium text-slate-800 max-w-[220px] truncate">{t.title}</td>
+                              <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{dept}</td>
+                              <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{emp}</td>
+                              <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{new Date(t.created_at).toLocaleDateString("uk-UA")}</td>
+                              <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{t.due_date ? new Date(t.due_date).toLocaleDateString("uk-UA") : "—"}</td>
+                              <td className="px-3 py-2 whitespace-nowrap">
+                                {overdueDays > 0 ? (
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">{overdueDays} дн.</span>
+                                ) : (
+                                  <span className="text-slate-400">0</span>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 whitespace-nowrap">
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${t.status === "in_progress" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-700"}`}>
+                                  {t.status === "in_progress" ? "В роботі" : "В черзі"}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-2xl bg-white/80 border border-white">
                   <div className="text-[11px] font-medium text-zinc-500">
