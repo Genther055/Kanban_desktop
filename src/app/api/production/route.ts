@@ -344,6 +344,13 @@ export async function POST(request: Request) {
         typeof body.comment === "string" ? body.comment.trim() || null : null;
       const order = state.orders.find((o) => o.id === orderId);
       if (order) order.comment = comment;
+    } else if (action === "update_order_amount") {
+      const orderId = String(body.order_id || "");
+      const amount = Number(body.amount);
+      const order = state.orders.find((o) => o.id === orderId);
+      if (order && Number.isFinite(amount) && amount > 0) {
+        order.amount = Math.round(amount);
+      }
     } else if (action === "reorder_order_item") {
       const orderId = String(body.order_id || "");
       const index = Number(body.index);

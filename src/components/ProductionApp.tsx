@@ -1359,7 +1359,35 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                           {order.product}
                         </span>
                         <p className="text-xs text-zinc-500">
-                          Замовник: {order.customer} · Тираж: {order.amount} · {order.date_start} → {order.date_finish}
+                          Замовник: {order.customer} · Тираж:{" "}
+                          {!workerMode && isViewingAsAdmin ? (
+                            <input
+                              type="number"
+                              min={1}
+                              defaultValue={order.amount}
+                              onBlur={(e) => {
+                                const val = Number(e.target.value);
+                                if (!Number.isFinite(val) || val <= 0 || val === order.amount) return;
+                                sendAction(
+                                  {
+                                    action: "update_order_amount",
+                                    order_id: order.id,
+                                    amount: val,
+                                  },
+                                  "Тираж оновлено"
+                                );
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  (e.target as HTMLInputElement).blur();
+                                }
+                              }}
+                              className="w-20 px-1.5 py-0.5 rounded border border-zinc-300 bg-white text-xs font-semibold text-zinc-800"
+                            />
+                          ) : (
+                            order.amount
+                          )}{" "}
+                          · {order.date_start} → {order.date_finish}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                           <span className="text-zinc-500">Менеджер:</span>
