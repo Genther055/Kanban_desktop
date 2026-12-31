@@ -1618,7 +1618,35 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                   <>
                                     {" "}
                                     <span className="text-zinc-500">
-                                      — <strong>{done}</strong>/{item.amount}
+                                      — <strong>{done}</strong>/
+                                      {!workerMode && (isViewingAsAdmin || actingEmployee.department === "technologist") ? (
+                                        <input
+                                          type="number"
+                                          min={1}
+                                          defaultValue={item.amount}
+                                          onBlur={(e) => {
+                                            const val = Number(e.target.value);
+                                            if (!Number.isFinite(val) || val <= 0 || val === item.amount) return;
+                                            sendAction(
+                                              {
+                                                action: "update_order_item_amount",
+                                                order_id: order.id,
+                                                order_item_id: item.id,
+                                                amount: val,
+                                              },
+                                              "Кількість операції оновлено"
+                                            );
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === "Enter") {
+                                              (e.target as HTMLInputElement).blur();
+                                            }
+                                          }}
+                                          className="w-20 px-1.5 py-0.5 rounded border border-zinc-300 bg-white text-xs font-semibold text-zinc-800 ml-0.5"
+                                        />
+                                      ) : (
+                                        item.amount
+                                      )}
                                       {rem > 0 ? (
                                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs ml-2">
                                           Залишок: {rem}

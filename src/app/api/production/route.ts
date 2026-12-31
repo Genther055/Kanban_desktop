@@ -351,6 +351,15 @@ export async function POST(request: Request) {
       if (order && Number.isFinite(amount) && amount > 0) {
         order.amount = Math.round(amount);
       }
+    } else if (action === "update_order_item_amount") {
+      const orderId = String(body.order_id || "");
+      const itemId = String(body.order_item_id || "");
+      const amount = Number(body.amount);
+      const order = state.orders.find((o) => o.id === orderId);
+      const item = order?.items.find((i) => i.id === itemId);
+      if (item && Number.isFinite(amount) && amount > 0) {
+        item.amount = Math.round(amount);
+      }
     } else if (action === "reorder_order_item") {
       const orderId = String(body.order_id || "");
       const index = Number(body.index);
