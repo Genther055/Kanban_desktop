@@ -461,14 +461,14 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
               )}
 
               {/* Реєстр задач (таблиця як у Excel) */}
-              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-                <div className="px-4 py-3 bg-slate-800 text-white flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-2xl border border-slate-300 bg-white overflow-hidden shadow-xs">
+                <div className="px-4 py-3 bg-[#1E4D5C] text-white flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wide">
-                      Реєстр дедлайнів та задач
+                      Реєстр прострочених дедлайнів та задач
                     </div>
-                    <div className="text-[11px] text-slate-300">
-                      Прострочено: {alertGroups.overdue.length} · В роботі: {tasks.filter((t) => t.status === "in_progress").length} · Середнє прострочення:{" "}
+                    <div className="text-[11px] text-slate-200">
+                      Всього: {tasks.length} · Прострочено (&gt; 0 дн.): {alertGroups.overdue.length} · В роботі: {tasks.filter((t) => t.status === "in_progress").length} · Виконано: {tasks.filter((t) => t.status === "done").length} · Середнє прострочення:{" "}
                       {alertGroups.overdue.length > 0
                         ? (
                             alertGroups.overdue.reduce((sum, t) => {
@@ -484,15 +484,15 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                     type="button"
                     onClick={() => {
                       const rows = [
-                        ["№", "Назва задачі", "Відділ", "Виконавець", "Створено", "Взято в роботу", "Плановий дедлайн", "Днів прострочення", "Статус"],
+                        ["№", "Назва задачі", "Відділ", "Виконавець", "Створено", "Взято в роботу", "Плановий дедлайн", "Фактично виконано", "Днів прострочення", "Статус"],
                         ...tasks
-                          .filter((t) => t.status !== "done")
                           .map((t, idx) => {
                             const emp = users.find((u) => u.id === t.assigned_to)?.full_name ?? "";
                             const dept = DEPARTMENT_MAP[t.department]?.name ?? t.department;
+                            const refEnd = t.completed_at ? new Date(t.completed_at).getTime() : Date.now();
                             const overdueDays =
-                              t.due_date && new Date(t.due_date) < new Date()
-                                ? Math.max(0, Math.floor((Date.now() - new Date(t.due_date).getTime()) / 86400000))
+                              t.due_date && refEnd > new Date(t.due_date).getTime()
+                                ? Math.max(0, Math.floor((refEnd - new Date(t.due_date).getTime()) / 86400000))
                                 : 0;
                             const statusLabel =
                               t.status === "in_progress" ? "В роботі" : t.status === "todo" ? "В черзі" : "Виконано";
@@ -504,6 +504,7 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                               new Date(t.created_at).toLocaleDateString("uk-UA"),
                               t.started_at ? new Date(t.started_at).toLocaleDateString("uk-UA") : "",
                               t.due_date ? new Date(t.due_date).toLocaleDateString("uk-UA") : "",
+                              t.completed_at ? new Date(t.completed_at).toLocaleDateString("uk-UA") : "",
                               String(overdueDays),
                               statusLabel,
                             ];
@@ -523,13 +524,13 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                     Експорт Excel (CSV)
                   </button>
                 </div>
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2">
+                <div className="px-4 py-2.5 bg-[#E4EEF0] border-b border-slate-200 flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     value={regSearch}
                     onChange={(e) => setRegSearch(e.target.value)}
                     placeholder="Пошук за назвою або виконавцем..."
-                    className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#1E4D5C]"
                   />
                   <select
                     value={regDept}
@@ -553,9 +554,9 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                     Тільки прострочені
                   </label>
                 </div>
-                <div className="overflow-x-auto max-h-80">
+                <div className="overflow-x-auto max-h-96">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-slate-100 text-slate-600 sticky top-0">
+                    <thead className="bg-[#1E4D5C] text-white sticky top-0">
                       <tr>
                         <th className="px-3 py-2 font-semibold">№</th>
                         <th className="px-3 py-2 font-semibold">Назва задачі</th>
@@ -563,19 +564,20 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                         <th className="px-3 py-2 font-semibold">Виконавець</th>
                         <th className="px-3 py-2 font-semibold">Створено</th>
                         <th className="px-3 py-2 font-semibold">Взято в роботу</th>
-                        <th className="px-3 py-2 font-semibold">Дедлайн</th>
-                        <th className="px-3 py-2 font-semibold">Простроч.</th>
+                        <th className="px-3 py-2 font-semibold">Плановий дедлайн</th>
+                        <th className="px-3 py-2 font-semibold">Фактично виконано</th>
+                        <th className="px-3 py-2 font-semibold">Днів прострочення</th>
                         <th className="px-3 py-2 font-semibold">Статус</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-200">
                       {tasks
                         .filter((t) => {
-                          if (t.status === "done") return false;
                           if (regDept !== "all" && t.department !== regDept) return false;
+                          const refEnd = t.completed_at ? new Date(t.completed_at).getTime() : Date.now();
                           const overdueDays =
-                            t.due_date && new Date(t.due_date) < new Date()
-                              ? Math.max(0, Math.floor((Date.now() - new Date(t.due_date).getTime()) / 86400000))
+                            t.due_date && refEnd > new Date(t.due_date).getTime()
+                              ? Math.max(0, Math.floor((refEnd - new Date(t.due_date).getTime()) / 86400000))
                               : 0;
                           if (regOnlyOverdue && overdueDays === 0) return false;
                           if (regSearch.trim()) {
@@ -588,12 +590,13 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                         .map((t, idx) => {
                           const emp = users.find((u) => u.id === t.assigned_to)?.full_name ?? "—";
                           const dept = DEPARTMENT_MAP[t.department]?.name ?? t.department;
+                          const refEnd = t.completed_at ? new Date(t.completed_at).getTime() : Date.now();
                           const overdueDays =
-                            t.due_date && new Date(t.due_date) < new Date()
-                              ? Math.max(0, Math.floor((Date.now() - new Date(t.due_date).getTime()) / 86400000))
+                            t.due_date && refEnd > new Date(t.due_date).getTime()
+                              ? Math.max(0, Math.floor((refEnd - new Date(t.due_date).getTime()) / 86400000))
                               : 0;
                           return (
-                            <tr key={t.id} className="hover:bg-slate-50">
+                            <tr key={t.id} className="even:bg-[#F2F6F7] hover:bg-blue-50/50">
                               <td className="px-3 py-2 text-slate-400">{idx + 1}</td>
                               <td className="px-3 py-2 font-medium text-slate-800 max-w-[260px] truncate">{t.title}</td>
                               <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{dept}</td>
@@ -601,16 +604,17 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                               <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{new Date(t.created_at).toLocaleDateString("uk-UA")}</td>
                               <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{t.started_at ? new Date(t.started_at).toLocaleDateString("uk-UA") : "—"}</td>
                               <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{t.due_date ? new Date(t.due_date).toLocaleDateString("uk-UA") : "—"}</td>
+                              <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{t.completed_at ? new Date(t.completed_at).toLocaleDateString("uk-UA") : "—"}</td>
                               <td className="px-3 py-2 whitespace-nowrap">
                                 {overdueDays > 0 ? (
-                                  <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">{overdueDays} дн.</span>
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">{overdueDays}</span>
                                 ) : (
                                   <span className="text-slate-400">0</span>
                                 )}
                               </td>
                               <td className="px-3 py-2 whitespace-nowrap">
-                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${t.status === "in_progress" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-700"}`}>
-                                  {t.status === "in_progress" ? "В роботі" : "В черзі"}
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${t.status === "in_progress" ? "bg-blue-100 text-blue-800" : t.status === "done" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
+                                  {t.status === "in_progress" ? "В роботі" : t.status === "done" ? "Виконано" : "В черзі"}
                                 </span>
                               </td>
                             </tr>
