@@ -556,19 +556,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   Вийти
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setCardScanError(null);
-                  setCardScanInput("");
-                  setCardScanOpen(true);
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-xs"
-              >
-                Сканувати картку
-              </button>
-            )}
+            ) : null}
 
             {!workerMode && (
             <>
