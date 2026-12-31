@@ -1747,7 +1747,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                     const sName = item.service_name.toLowerCase();
                                     if (sName.includes("ризограф") || sName.includes("різограф")) {
                                       const fn = e.full_name.toLowerCase();
-                                      return fn.includes("молдаховський") || fn.includes("перегончук");
+                                      return (
+                                        fn.includes("молдаховськ") ||
+                                        fn.includes("малдаховськ") ||
+                                        fn.includes("перегончук")
+                                      );
                                     }
                                     return true;
                                   })
