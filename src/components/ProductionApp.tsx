@@ -520,7 +520,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                 setActingUserId(currentUserId);
                 setTab("orders");
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold transition ${
                 workerMode
                   ? "bg-emerald-600 border-emerald-600 text-white"
                   : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
@@ -531,7 +531,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
 
             {verifiedOperator ? (
               <div className="inline-flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
                   {verifiedOperator}
                 </span>
                 <button
@@ -541,7 +541,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                     setActingUserId(currentUserId);
                     setTab("orders");
                   }}
-                  className="px-2.5 py-1.5 rounded-xl border border-zinc-200 text-zinc-500 hover:bg-zinc-50 text-xs font-medium"
+                  className="px-4 py-2.5 rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-50 text-sm font-semibold"
                 >
                   Вийти
                 </button>
@@ -554,7 +554,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   setCardScanInput("");
                   setCardScanOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-xs"
               >
                 Сканувати картку
               </button>
@@ -592,10 +592,10 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
             onSubmit={handleCardScanSubmit}
             className="bg-blue-50 border border-blue-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
           >
-            <div className="text-xs font-semibold text-blue-900">
+            <div className="text-sm font-semibold text-blue-900">
               Піднесіть картку до сканера, щоб записати виконану кількість:
             </div>
-            <div className="flex items-center gap-2 flex-1 max-w-sm">
+            <div className="flex items-center gap-2 flex-1 max-w-md">
               <input
                 type="text"
                 autoFocus
@@ -605,11 +605,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                   if (cardScanError) setCardScanError(null);
                 }}
                 placeholder="Очікую штрих-код картки..."
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-blue-300 bg-white text-base focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 type="submit"
-                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shrink-0"
+                className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shrink-0"
               >
                 Увійти
               </button>
