@@ -1645,7 +1645,15 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                               >
                                 <option value="">+ Хто робить...</option>
                                 {productionAssignees
-                                  .filter((e) => !assignedIds.includes(e.id))
+                                  .filter((e) => {
+                                    if (assignedIds.includes(e.id)) return false;
+                                    const sName = item.service_name.toLowerCase();
+                                    if (sName.includes("ризограф") || sName.includes("різограф")) {
+                                      const fn = e.full_name.toLowerCase();
+                                      return fn.includes("молдаховський") || fn.includes("перегончук");
+                                    }
+                                    return true;
+                                  })
                                   .map((e) => (
                                     <option key={e.id} value={e.id}>
                                       {e.full_name}
