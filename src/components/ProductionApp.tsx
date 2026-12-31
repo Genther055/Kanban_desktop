@@ -345,15 +345,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   // Працівники, яким можна призначати виробничі операції в наряді
   // (Виробництво, Рулонна етикетка, Технологія, Склад — без бухгалтерів, менеджерів, юриста, водіїв, дизайнерів)
   const productionAssignees = useMemo(() => {
-    const allowedDepts = new Set(["production", "roll-label", "technologist", "warehouse"]);
-    return employees.filter(
-      (e) =>
-        e.username === "it_dev" ||
-        allowedDepts.has(e.department) ||
-        (e.secondary_department
-          ? e.secondary_department.split(",").some((d) => allowedDepts.has(d.trim()))
-          : false)
-    );
+    return employees;
   }, [employees]);
 
   const doneByOrderItem = useMemo(() => {
