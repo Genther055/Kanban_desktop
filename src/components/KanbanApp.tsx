@@ -111,6 +111,12 @@ export function KanbanApp() {
 
   // Board UI state
   const [selectedDept, setSelectedDept] = useState<DepartmentId>("design");
+
+  useEffect(() => {
+    if (user?.department === "production" && user?.role !== "admin") {
+      window.location.replace("/production");
+    }
+  }, [user?.department, user?.role]);
   const [filterUserId, setFilterUserId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"board" | "sent" | "inbox">("board");
   const [mobileColumn, setMobileColumn] = useState<TaskStatus>("todo");
