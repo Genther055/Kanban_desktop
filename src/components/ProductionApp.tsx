@@ -768,8 +768,14 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                 className="py-3.5 flex flex-wrap items-center justify-between gap-3"
                               >
                                 <div className="min-w-[220px] flex-1 space-y-1.5">
-                                  <div className="text-base font-bold text-zinc-900">
-                                    {item.service_name}
+                                  <div className="text-base font-bold text-zinc-900 flex flex-wrap items-center gap-2">
+                                    <span>{item.service_name}</span>
+                                    {(item.service_name.toLowerCase().includes("ризограф") ||
+                                      item.service_name.toLowerCase().includes("різограф")) && (
+                                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-indigo-100 border border-indigo-300 text-indigo-900 text-xs font-bold">
+                                        Друкувати: {item.amount} арк.
+                                      </span>
+                                    )}
                                   </div>
                                   {isViewingAsAdmin ? (
                                     <>
