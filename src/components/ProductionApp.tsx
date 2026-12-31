@@ -1396,7 +1396,9 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                 "Менеджера оновлено"
                               )
                             }
-                            className="px-2 py-0.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800"
+                            className={`px-2 py-0.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800 ${
+                              workerMode || !isViewingAsAdmin ? "appearance-none pointer-events-none" : ""
+                            }`}
                           >
                             <option value="">— не вказано —</option>
                             {employees
@@ -1421,7 +1423,9 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                 "Дизайнера оновлено"
                               )
                             }
-                            className="px-2 py-0.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800"
+                            className={`px-2 py-0.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800 ${
+                              workerMode || !isViewingAsAdmin ? "appearance-none pointer-events-none" : ""
+                            }`}
                           >
                             <option value="">— не вказано —</option>
                             {order.designer &&
@@ -1480,6 +1484,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                             </option>
                           ))}
                         </select>
+                        {!workerMode && isViewingAsAdmin && (
                         <button
                           type="button"
                           onClick={() => {
@@ -1494,6 +1499,7 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+                        )}
                       </div>
                     </div>
 
