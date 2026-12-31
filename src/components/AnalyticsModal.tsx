@@ -59,6 +59,9 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
   const [tab, setTab] = useState<"overview" | "employees">("overview");
   const [loading, setLoading] = useState(true);
   const [alertTab, setAlertTab] = useState<"urgent" | "overdue" | "today" | "stale">("urgent");
+  const [regSearch, setRegSearch] = useState("");
+  const [regDept, setRegDept] = useState<string>("all");
+  const [regOnlyOverdue, setRegOnlyOverdue] = useState(false);
   const canSeeAlerts = true;
   const [refreshing, setRefreshing] = useState(false);
   const [users, setUsers] = useState<SafeUser[]>([]);
@@ -289,7 +292,7 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-zinc-950/35 backdrop-blur-md p-0 sm:p-4">
-      <div className="w-full sm:max-w-4xl glass-modal rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="w-full sm:max-w-7xl glass-modal rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200/70">
           <div className="flex items-center gap-2.5">
@@ -520,7 +523,37 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                     Експорт Excel (CSV)
                   </button>
                 </div>
-                <div className="overflow-x-auto max-h-64">
+                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={regSearch}
+                    onChange={(e) => setRegSearch(e.target.value)}
+                    placeholder="Пошук за назвою або виконавцем..."
+                    className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <select
+                    value={regDept}
+                    onChange={(e) => setRegDept(e.target.value)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700"
+                  >
+                    <option value="all">Усі відділи</option>
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none px-2">
+                    <input
+                      type="checkbox"
+                      checked={regOnlyOverdue}
+                      onChange={(e) => setRegOnlyOverdue(e.target.checked)}
+                      className="rounded border-slate-300 text-rose-600"
+                    />
+                    Тільки прострочені
+                  </label>
+                </div>
+                <div className="overflow-x-auto max-h-80">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead className="bg-slate-100 text-slate-600 sticky top-0">
                       <tr>
@@ -529,6 +562,7 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                         <th className="px-3 py-2 font-semibold">Відділ</th>
                         <th className="px-3 py-2 font-semibold">Виконавець</th>
                         <th className="px-3 py-2 font-semibold">Створено</th>
+                        <th className="px-3 py-2 font-semibold">Взято в роботу</th>
                         <th className="px-3 py-2 font-semibold">Дедлайн</th>
                         <th className="px-3 py-2 font-semibold">Простроч.</th>
                         <th className="px-3 py-2 font-semibold">Статус</th>
@@ -536,7 +570,21 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {tasks
-                        .filter((t) => t.status !== "done")
+                        .filter((t) => {
+                          if (t.status === "done") return false;
+                          if (regDept !== "all" && t.department !== regDept) return false;
+                          const overdueDays =
+                            t.due_date && new Date(t.due_date) < new Date()
+                              ? Math.max(0, Math.floor((Date.now() - new Date(t.due_date).getTime()) / 86400000))
+                              : 0;
+                          if (regOnlyOverdue && overdueDays === 0) return false;
+                          if (regSearch.trim()) {
+                            const q = regSearch.trim().toLowerCase();
+                            const emp = (users.find((u) => u.id === t.assigned_to)?.full_name ?? "").toLowerCase();
+                            if (!t.title.toLowerCase().includes(q) && !emp.includes(q)) return false;
+                          }
+                          return true;
+                        })
                         .map((t, idx) => {
                           const emp = users.find((u) => u.id === t.assigned_to)?.full_name ?? "—";
                           const dept = DEPARTMENT_MAP[t.department]?.name ?? t.department;
@@ -547,10 +595,11 @@ export function AnalyticsModal({ isAdmin, onClose }: AnalyticsModalProps) {
                           return (
                             <tr key={t.id} className="hover:bg-slate-50">
                               <td className="px-3 py-2 text-slate-400">{idx + 1}</td>
-                              <td className="px-3 py-2 font-medium text-slate-800 max-w-[220px] truncate">{t.title}</td>
+                              <td className="px-3 py-2 font-medium text-slate-800 max-w-[260px] truncate">{t.title}</td>
                               <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{dept}</td>
                               <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{emp}</td>
                               <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{new Date(t.created_at).toLocaleDateString("uk-UA")}</td>
+                              <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{t.started_at ? new Date(t.started_at).toLocaleDateString("uk-UA") : "—"}</td>
                               <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{t.due_date ? new Date(t.due_date).toLocaleDateString("uk-UA") : "—"}</td>
                               <td className="px-3 py-2 whitespace-nowrap">
                                 {overdueDays > 0 ? (
