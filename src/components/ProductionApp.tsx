@@ -1483,7 +1483,11 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                       <div className="flex items-center gap-2">
                         <select
                           value={order.status}
-                          disabled={busy || workerMode || !isViewingAsAdmin}
+                          disabled={
+                            busy ||
+                            workerMode ||
+                            !(isViewingAsAdmin || actingEmployee.department === "managers")
+                          }
                           onChange={(e) =>
                             sendAction(
                               {
