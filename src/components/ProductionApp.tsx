@@ -115,6 +115,14 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
   const [verifiedOperator, setVerifiedOperator] = useState<string | null>(null);
   const [workerMode, setWorkerMode] = useState(false);
 
+  useEffect(() => {
+    const me = employees.find((e) => e.id === currentUserId);
+    if (me && me.department === "production" && (me as { role?: string }).role !== "admin") {
+      setWorkerMode(true);
+      setTab("orders");
+    }
+  }, [employees, currentUserId]);
+
   function handleCardScanSubmit(e: React.FormEvent) {
     e.preventDefault();
     const code = cardScanInput.trim();
