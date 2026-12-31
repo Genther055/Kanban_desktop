@@ -1662,7 +1662,27 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                 disabled={busy}
                                 onChange={(e) => {
                                   const uid = e.target.value;
-                                  if (!uid || assignedIds.includes(uid)) return;
+                                  if (!uid) return;
+                                  if (uid === "__group_bindery__") {
+                                    const binderyIds = productionAssignees
+                                      .filter((emp) =>
+                                        (emp.position || "").toLowerCase().includes("палітур")
+                                      )
+                                      .map((emp) => emp.id);
+                                    const merged = Array.from(new Set([...assignedIds, ...binderyIds]));
+                                    sendAction(
+                                      {
+                                        action: "update_item_assignees",
+                                        order_id: order.id,
+                                        order_item_id: item.id,
+                                        assigned_user_ids: merged,
+                                      },
+                                      "Призначено всіх палітурників"
+                                    );
+                                    e.target.value = "";
+                                    return;
+                                  }
+                                  if (assignedIds.includes(uid)) return;
                                   sendAction({
                                     action: "update_item_assignees",
                                     order_id: order.id,
@@ -1673,6 +1693,12 @@ export function ProductionApp({ currentUserName }: { currentUserName: string }) 
                                 className="px-2 py-1 rounded-lg border border-zinc-200 bg-zinc-50 text-[11px] text-zinc-700 max-w-[140px]"
                               >
                                 <option value="">+ Хто робить...</option>
+                                {!item.service_name.toLowerCase().includes("ризограф") &&
+                                  !item.service_name.toLowerCase().includes("різограф") && (
+                                    <option value="__group_bindery__">
+                                      👥 Усі палітурники
+                                    </option>
+                                  )}
                                 {productionAssignees
                                   .filter((e) => {
                                     if (assignedIds.includes(e.id)) return false;
